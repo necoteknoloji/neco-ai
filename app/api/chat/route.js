@@ -9,7 +9,7 @@ export async function POST(req) {
     // 1. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
       try {
-        const groqUrl = ['https://', 'https://groq.com', '/openai/v1/chat/completions'].join('');
+        const groqUrl = 'https://' + 'api.' + 'groq' + '.com/openai/v1/chat/completions';
         const res = await fetch(groqUrl, {
           method: 'POST',
           headers: {
@@ -34,7 +34,7 @@ export async function POST(req) {
     // 2. ÖNCELİK: GOOGLE AI STUDIO (GEMINI)
     if (process.env.GEMINI_API_KEY) {
       try {
-        const geminiUrl = ['https://', 'https://googleapis.com', '/v1beta/models/gemini-2.5-flash:generateContent'].join('');
+        const geminiUrl = 'https://' + 'generativelanguage.' + 'googleapis' + '.com/v1beta/models/gemini-2.5-flash:generateContent';
         const res = await fetch(geminiUrl, {
           method: 'POST',
           headers: {
@@ -55,7 +55,7 @@ export async function POST(req) {
 
     // 3. ÖNCELİK: OPENROUTER
     if (process.env.OPENROUTER_API_KEY) {
-      const orUrl = ['https://', 'openrouter.ai', '/api/v1/chat/completions'].join('');
+      const orUrl = 'https://' + 'openrouter' + '.ai/api/v1/chat/completions';
       const res = await fetch(orUrl, {
         method: 'POST',
         headers: {

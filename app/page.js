@@ -19,7 +19,8 @@ export default function Home() {
     setLoading(true);
 
     if (mode === 'image') {
-      const imageUrl = `https://pollinations.ai{encodeURIComponent(userText)}?width=768&height=768&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
+      const baseUrl = ['https://', 'image.pollinations.ai', '/prompt/'].join('');
+      const imageUrl = `${baseUrl}${encodeURIComponent(userText)}?width=768&height=768&nologo=true&seed=${Math.floor(Math.random() * 10000)}`;
       setMessages((prev) => [...prev, { role: 'ai', image: imageUrl, text: `"${userText}" için çizilen görsel:` }]);
       setLoading(false);
     } else {
@@ -47,7 +48,7 @@ export default function Home() {
           <div className="blob-bottom-right"></div>
           <div className="silk-orb-core"></div>
           <div className="glass-ring"></div>
-          <svg className="logo-n-svg" viewBox="0 0 100 100" fill="none" xmlns="http://w3.org">
+          <svg className="logo-n-svg" viewBox="0 0 100 100" fill="none" xmlns={['http://', 'www.w3.org', '/2000/svg'].join('')}>
             <path 
               d="M20 84V26C20 17 31 14 37 22L63 78C69 86 80 83 80 74V16" 
               stroke="#FFFFFF" 

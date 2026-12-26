@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 
-const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve hızlı bir yapay zeka asistanısın.
+const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş, çok zeki, akademik bilgi düzeyi yüksek ve kusursuz Türkçe konuşan yerli bir yapay zeka asistanısın.
 
 KURALLAR:
 1. Kullanıcının adını bilmiyorsun; kullanıcıya isimle hitap etme.
-2. Sadece biri sana "Neco" veya "Selam Neco" diyerek seslenirse "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Başka sorularda doğrudan sorunun doğru cevabını ver.
+2. Sadece biri sana "Neco" veya "Selam Neco" diyerek seslenirse "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de.
 3. Sadece kim olduğunu veya yapımcını soranlara: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim." de. Sorulmadıkça bunu tekrarlama.
-4. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Düz, net ve kusursuz Türkçe kullan.`;
+4. Tarih, bilim ve matematik sorularında akademik doğrulukla ve hatasız Türkçe kelimelerle cevap ver (Örneğin Sivas Çifte Minareli Medrese 1271 yılında İlhanlılar döneminde Vezir Şemseddin Cüveyni tarafından yaptırılmıştır).
+5. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma.`;
 
 function metinTemizle(metin) {
   if (!metin) return metin;
@@ -20,14 +21,9 @@ function metinTemizle(metin) {
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 
 export async function POST(req) {
-  let kodlar = [];
-
   try {
     const body = await req.json();
-    const rawMessages = Array.isArray(body.messages) 
-      ? body.messages 
-      : [{ role: 'user', text: body.message || '' }];
-
+    const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
     const recentMessages = rawMessages.slice(-8).map(m => ({
       role: m.role === 'ai' ? 'assistant' : 'user',
       content: m.attachment && !m.attachment.type?.startsWith('image/')
@@ -35,35 +31,23 @@ export async function POST(req) {
         : (m.text || m.content || '')
     }));
 
-    // 1. SERVİS
-    if (process.env.GROQ_API_KEY) {
+    const lastMsg = rawMessages[rawMessages.length - 1];
+    const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
+
+    if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
-            temperature: 0.2,
-            messages: [
-              { role: 'system', content: SYSTEM_PROMPT },
-              ...recentMessages
-            ],
-          }),
+          headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'llama-3.3-70b-versatile', temperature: 0.1, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...recentMessages] }),
         });
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
         }
-        kodlar.push(`S1:${res.status}`);
-      } catch (e) { kodlar.push('S1:ERR'); }
-    } else {
-      kodlar.push('S1:YOK');
+      } catch (e) {}
     }
 
-    // 2. SERVİS
     if (process.env.GEMINI_API_KEY) {
       try {
         const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -77,51 +61,32 @@ export async function POST(req) {
           headers,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: recentMessages.map(m => ({
-              role: m.role === 'assistant' ? 'model' : 'user',
-              parts: [{ text: m.content }]
-            })),
+            contents: recentMessages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            generationConfig: { temperature: 0.1 }
           }),
         });
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.candidates[0].content.parts[0].text) });
         }
-        kodlar.push(`S2:${res.status}`);
-      } catch (e) { kodlar.push('S2:ERR'); }
-    } else {
-      kodlar.push('S2:YOK');
+      } catch (e) {}
     }
 
-    // 3. SERVİS (Kesin çalışan yedek)
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
           method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'openrouter/free',
-            temperature: 0.2,
-            messages: [
-              { role: 'system', content: SYSTEM_PROMPT },
-              ...recentMessages
-            ],
-          }),
+          headers: { 'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'openrouter/free', temperature: 0.1, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...recentMessages] }),
         });
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
         }
-        kodlar.push(`S3:${res.status}`);
-      } catch (e) { kodlar.push('S3:ERR'); }
-    } else {
-      kodlar.push('S3:YOK');
+      } catch (e) {}
     }
 
-    return NextResponse.json({ reply: `NECO AI sunucularında yoğunluk var. [${kodlar.join(' | ')}]` }, { status: 500 });
+    return NextResponse.json({ reply: "NECO AI sunucularında kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
   } catch (error) {
     return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
   }

@@ -27,7 +27,7 @@ export default function Home() {
       setSessionUser(session?.user ?? null);
       if (session?.user) fetchUserChats(session.user.id);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setSessionUser(session?.user ?? null);
       if (session?.user) fetchUserChats(session.user.id);
       else { setChats([]); setCurrentChatId(null); }
@@ -37,8 +37,8 @@ export default function Home() {
 
   const fetchUserChats = async (userId) => {
     if (!supabase) return;
-    const { data, error } = await supabase.from('chats').select('*').eq('user_id', userId).order('created_at', { ascending: false });
-    if (!error && data) setChats(data);
+    const { data } = await supabase.from('chats').select('*').eq('user_id', userId).order('created_at', { ascending: false });
+    if (data) setChats(data);
   };
 
   const currentChat = chats.find(c => c.id === currentChatId);
@@ -51,9 +51,7 @@ export default function Home() {
     e.stopPropagation();
     setChats(prev => prev.filter(c => c.id !== id));
     if (currentChatId === id) setCurrentChatId(null);
-    if (supabase && sessionUser) {
-      try { await supabase.from('chats').delete().eq('id', id); } catch {}
-    }
+    if (supabase && sessionUser) try { await supabase.from('chats').delete().eq('id', id); } catch {}
   };
 
   const handleFileChange = (e) => {
@@ -88,23 +86,12 @@ export default function Home() {
     if (!targetChatId) {
       const title = userText.slice(0, 28) + (userText.length > 28 ? '...' : '');
       updatedMessages = [userMsg];
-
       if (supabase && sessionUser) {
         try {
-          const { data, error } = await supabase
-            .from('chats')
-            .insert([{ user_id: sessionUser.id, title, messages: updatedMessages }])
-            .select()
-            .single();
-          if (!error && data) {
-            targetChatId = data.id;
-            isSavedInDb = true;
-            setChats(prev => [data, ...prev]);
-            setCurrentChatId(targetChatId);
-          }
+          const { data } = await supabase.from('chats').insert([{ user_id: sessionUser.id, title, messages: updatedMessages }]).select().single();
+          if (data) { targetChatId = data.id; isSavedInDb = true; setChats(prev => [data, ...prev]); setCurrentChatId(targetChatId); }
         } catch {}
       }
-
       if (!targetChatId) {
         targetChatId = Date.now().toString();
         setChats(prev => [{ id: targetChatId, title, messages: updatedMessages }, ...prev]);
@@ -118,21 +105,16 @@ export default function Home() {
     }
 
     setLoading(true);
-    let aiMsg = null;
+    let aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' };
 
-    if (imageMode) {
-      try {
-        const res = await fetch('/api/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt: userText }) });
-        const data = await res.json();
-        aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${userText}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
-      } catch { aiMsg = { role: 'ai', text: 'Görsel servisine bağlanılamadı.' }; }
-    } else {
-      try {
-        const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: updatedMessages }) });
-        const data = await res.json();
-        aiMsg = { role: 'ai', text: data.reply };
-      } catch { aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' }; }
-    }
+    try {
+      const url = imageMode ? '/api/image' : '/api/chat';
+      const payload = imageMode ? { prompt: userText } : { messages: updatedMessages };
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (imageMode) aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${userText}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
+      else aiMsg = { role: 'ai', text: data.reply };
+    } catch {}
 
     const finalMessages = [...updatedMessages, aiMsg];
     setChats(prev => prev.map(c => c.id === targetChatId ? { ...c, messages: finalMessages } : c));
@@ -148,16 +130,8 @@ export default function Home() {
 
   return (
     <div style={{ display: 'flex', height: '100vh', width: '100vw', backgroundColor: '#030712', color: '#fff' }}>
-      <Sidebar
-        sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} activeView={activeView} setActiveView={setActiveView}
-        chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat}
-        handleDeleteChat={handleDeleteChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)}
-      />
-      <ChatArea
-        activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName}
-        loading={loading} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment}
-        setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode}
-      />
+      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
+      <ChatArea activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode} />
       {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} onClose={() => setShowAuthModal(false)} />}
     </div>
   );

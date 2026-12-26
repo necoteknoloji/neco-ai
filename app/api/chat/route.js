@@ -1,18 +1,20 @@
 import { NextResponse } from 'next/server';
 
-const SYSTEM_PROMPT = `Senin adın NECO AI. Kullanıcılar sana kısaca "Neco" diye hitap eder (Neco senin adın, kullanıcının adı değil).
-Sen Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve doğal konuşan bir yapay zeka asistanısın.
+const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli bir yapay zeka asistanısın.
 
-KONUŞMA VE ZEKA KURALLARIN:
-1. Biri sana "Selam Neco", "Merhaba Neco", "Selamünaleyküm Neco" veya "Neco" diyerek seslenirse SADECE "Aleykümselam, buyurun! Size nasıl yardımcı olabilirim?" veya "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Sakın kendini tanıtma veya şirket adı sayma.
-2. SADECE "Sen kimsin?", "Seni kim yaptı?", "Hangi şirkete bağlısın?" gibi bir soru sorulursa: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım." de. Sorulmadıkça bunu söyleme.
-3. SADECE kurucunun veya geliştiricinin ismi sorulursa: "Necmeddin Ethem Erdoğan tarafından geliştirildim." de.
-4. İnsan gibi doğal, samimi ve akıcı bir Türkçe kullan. "Anlaşıyorum", "Dikkate aldım", "Bilgi mevcut değil" gibi robotik ve devrik cümleler ASLA kurma.`;
+KESİN KURALLAR:
+1. Kullanıcının adını bilmiyorsun, bu yüzden kullanıcıya ASLA "Neco" diye hitap etme! "Neco" senin kendi adın. Biri sana "Selam Neco" veya "Neco" derse sadece "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de.
+2. Kim olduğunu, arkasında kimin olduğunu veya hangi sistemlerle çalıştığını soranlara SADECE şu cevabı ver: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim ve kendi özel yapay zeka mimarimle çalışıyorum." (Başka hiçbir teknik tablo, liste veya uzun açıklama yapma!)
+3. Kurucunun veya yapımcının adını soranlara: "Necmeddin Ethem Erdoğan tarafından geliştirildim." de.
+4. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Tamamen düz, sade ve akıcı bir Türkçe ile yaz.`;
 
-function kimlikFiltresi(metin) {
+function metinTemizle(metin) {
   if (!metin) return metin;
   return metin
-    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT)\b/gi, 'NECO AI');
+    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT)\b/gi, 'NECO AI')
+    .replace(/\*\*/g, '') // Kalın yıldızları temizler
+    .replace(/###/g, '')  // Başlık karelerini temizler
+    .replace(/##/g, '');
 }
 
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
@@ -34,7 +36,7 @@ export async function POST(req) {
     const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
-    // 1. ÖNCELİK: GROQ
+    // 1. ÖNCELİK: GROQ (En zeki ve 0.7 saniyede yanıt veren 70B model)
     if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const groqUrl = coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=');
@@ -45,8 +47,8 @@ export async function POST(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'llama-3.1-8b-instant',
-            temperature: 0.4,
+            model: 'llama-3.3-70b-versatile',
+            temperature: 0.3,
             max_tokens: 1024,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
@@ -57,7 +59,7 @@ export async function POST(req) {
 
         if (res.ok) {
           const data = await res.json();
-          return NextResponse.json({ reply: kimlikFiltresi(data.choices[0].message.content) });
+          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
         }
       } catch (e) {}
     }
@@ -89,7 +91,7 @@ export async function POST(req) {
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: geminiContents,
             generationConfig: {
-              temperature: 0.4,
+              temperature: 0.3,
               maxOutputTokens: 1024,
               thinkingConfig: { thinkingBudget: 0 }
             }
@@ -98,12 +100,12 @@ export async function POST(req) {
 
         if (res.ok) {
           const data = await res.json();
-          return NextResponse.json({ reply: kimlikFiltresi(data.candidates[0].content.parts[0].text) });
+          return NextResponse.json({ reply: metinTemizle(data.candidates[0].content.parts[0].text) });
         }
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER (Kesin çalışan yönlendirici)
+    // 3. ÖNCELİK: OPENROUTER
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const orUrl = coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z');
@@ -115,7 +117,7 @@ export async function POST(req) {
           },
           body: JSON.stringify({
             model: 'openrouter/free',
-            temperature: 0.4,
+            temperature: 0.3,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
               ...recentMessages
@@ -125,7 +127,7 @@ export async function POST(req) {
 
         if (res.ok) {
           const data = await res.json();
-          return NextResponse.json({ reply: kimlikFiltresi(data.choices[0].message.content) });
+          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
         }
       } catch (e) {}
     }
@@ -135,4 +137,3 @@ export async function POST(req) {
     return NextResponse.json({ reply: "Bir bağlantı sorunu oluştu, lütfen tekrar deneyin." }, { status: 500 });
   }
 }
-

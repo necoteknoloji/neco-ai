@@ -14,6 +14,15 @@ const ThinkingOrb = () => (
   </div>
 );
 
+const TurkishFlag = () => (
+  <svg width="34" height="24" viewBox="0 0 1200 800" style={{ borderRadius: '4px', boxShadow: '0 0 8px rgba(0,0,0,0.4)' }}>
+    <rect width="1200" height="800" fill="#E30A17" />
+    <circle cx="425" cy="400" r="200" fill="#ffffff" />
+    <circle cx="475" cy="400" r="160" fill="#E30A17" />
+    <polygon fill="#ffffff" points="583,400 764,458 652,305 652,495 764,342" />
+  </svg>
+);
+
 export default function ChatArea({
   activeView, currentChat, allLibraryImages, displayName, loading, imageMode,
   input, setInput, attachment, setAttachment, handleFileChange, handleSend, setImageMode
@@ -30,12 +39,12 @@ export default function ChatArea({
       <header style={{ height: '64px', borderBottom: '1px solid #1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', flexShrink: 0 }}>
         <div style={{ width: '120px' }} />
         <div style={{ fontSize: '18px', fontWeight: 'bold' }}>{activeView === 'library' ? 'Kitaplık' : (currentChat ? currentChat.title : 'Yeni Sohbet')}</div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 'bold', lineHeight: '1.2' }}>
             <div>%100 YERLİ</div>
             <div>YAPAY ZEKA</div>
           </div>
-          <span style={{ fontSize: '28px' }}>🇹🇷</span>
+          <TurkishFlag />
         </div>
       </header>
 
@@ -54,8 +63,8 @@ export default function ChatArea({
           </div>
         ) : !currentChat ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-            <img src="/icon.png" alt="NECO AI" style={{ width: '110px', height: '110px', borderRadius: '50%', objectFit: 'cover', marginBottom: '16px', boxShadow: '0 0 30px rgba(56, 189, 248, 0.35)' }} />
-            <img src="/wordmark.png" alt="NECO AI" style={{ height: '36px', objectFit: 'contain', marginBottom: '14px' }} />
+            <img src="/icon.png" alt="NECO AI" style={{ width: '110px', height: '110px', borderRadius: '50%', objectFit: 'cover', marginBottom: '6px', boxShadow: '0 0 30px rgba(56, 189, 248, 0.35)' }} />
+            <img src="/wordmark.png" alt="NECO AI" style={{ height: '90px', width: '280px', objectFit: 'cover', mixBlendMode: 'screen', marginBottom: '4px' }} />
             <div style={{ fontSize: '22px', fontWeight: 'bold', lineHeight: '1.4' }}>
               <div>Hoş Geldin,</div>
               <div>Nasılsın {displayName}</div>
@@ -84,9 +93,8 @@ export default function ChatArea({
               </div>
             ))}
             {loading && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
-                <div style={{ padding: '4px', border: '1px solid #334155', borderRadius: '8px', backgroundColor: '#050a18' }}><ThinkingOrb /></div>
-                <span style={{ fontSize: '13px', color: '#38bdf8' }}>{imageMode ? 'NECO AI görseli çiziyor...' : 'NECO AI yanıt hazırlıyor...'}</span>
+              <div style={{ marginTop: '4px' }}>
+                <ThinkingOrb />
               </div>
             )}
             <div ref={messagesEndRef} />

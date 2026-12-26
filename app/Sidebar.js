@@ -15,9 +15,15 @@ export default function Sidebar({
       justifyContent: 'space-between', padding: '14px 10px', transition: 'width 0.25s ease', flexShrink: 0
     }}>
       <div>
-        <div onClick={handleNewChat} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '4px', marginBottom: '20px' }}>
+        <div onClick={handleNewChat} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: '4px', marginBottom: '20px' }}>
           <img src="/icon.png" alt="N" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-          {sidebarOpen && <img src="/wordmark.png" alt="NECO AI" style={{ height: '24px', objectFit: 'contain' }} />}
+          {sidebarOpen && (
+            <img
+              src="/wordmark.png"
+              alt="NECO AI"
+              style={{ height: '56px', width: '150px', objectFit: 'cover', mixBlendMode: 'screen' }}
+            />
+          )}
         </div>
 
         <button onClick={handleNewChat} style={{

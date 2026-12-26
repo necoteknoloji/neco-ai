@@ -9,7 +9,6 @@ KİMLİK VE KURALLARIN:
 4. Basit ve günlük sorulara (selamlaşma, kısa sorular) uzatmadan, net ve samimi cevap ver. Karmaşık veya bilgi isteyen sorularda ise konuyu maddeler halinde, anlaşılır ve doğru şekilde açıkla.
 5. Emin olmadığın veya bilmediğin bir konuda asla yanlış bilgi uydurma; dürüstçe bilmediğini söyle.`;
 
-// Yanlışlıkla dış altyapı isimleri geçerse temizleyen güvenlik filtresi
 function kimlikFiltresi(metin) {
   if (!metin) return metin;
   return metin
@@ -20,15 +19,21 @@ export async function POST(req) {
   let hatalar = [];
 
   try {
-    const { messages } = await req.json();
-    const recentMessages = messages.slice(-10).map(m => ({
+    const body = await req.json();
+    
+    // Hem tekli (message) hem çoklu (messages) gönderimle tam uyumlu hale getirildi
+    const rawMessages = Array.isArray(body.messages) 
+      ? body.messages 
+      : [{ role: 'user', text: body.message || '' }];
+
+    const recentMessages = rawMessages.slice(-10).map(m => ({
       role: m.role === 'ai' ? 'assistant' : 'user',
       content: m.attachment && !m.attachment.type?.startsWith('image/')
         ? `${m.text}\n\n[Eklenen Dosya (${m.attachment.name}):]\n${m.attachment.content}`
-        : m.text
+        : (m.text || m.content || '')
     }));
 
-    const lastMsg = messages[messages.length - 1];
+    const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
     // 1. ÖNCELİK: GROQ (En Hızlı ve En Zeki 70B Model)
@@ -65,8 +70,8 @@ export async function POST(req) {
     if (process.env.GEMINI_API_KEY) {
       try {
         const geminiUrl = 'https://' + 'generativelanguage.' + 'googleapis' + '.com/v1beta/models/gemini-2.5-flash:generateContent';
-        const geminiContents = messages.slice(-10).map(m => {
-          const parts = [{ text: m.text || 'Bu dosyayı incele.' }];
+        const geminiContents = rawMessages.slice(-10).map(m => {
+          const parts = [{ text: m.text || m.content || 'Bu dosyayı incele.' }];
           if (m.attachment && m.attachment.type?.startsWith('image/')) {
             const base64Data = m.attachment.content.split(',')[1];
             parts.push({
@@ -96,7 +101,7 @@ export async function POST(req) {
             generationConfig: {
               temperature: 0.3,
               maxOutputTokens: 1500,
-              thinkingConfig: { thinkingBudget: 0 } // Basit sorularda gereksiz beklemeyi kapatır
+              thinkingConfig: { thinkingBudget: 0 }
             }
           }),
         });

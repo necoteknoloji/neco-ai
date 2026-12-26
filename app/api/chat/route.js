@@ -1,19 +1,19 @@
 import { NextResponse } from 'next/server';
 
-const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli bir yapay zeka asistanısın.
+const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş, çok zeki, kültürlü ve matematik/tarih bilgisi yüksek yerli bir yapay zeka asistanısın.
 
-KESİN KURALLAR:
-1. Kullanıcının adını bilmiyorsun, bu yüzden kullanıcıya ASLA "Neco" diye hitap etme! "Neco" senin kendi adın. Biri sana "Selam Neco" veya "Neco" derse sadece "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de.
-2. Kim olduğunu, arkasında kimin olduğunu veya hangi sistemlerle çalıştığını soranlara SADECE şu cevabı ver: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim ve kendi özel yapay zeka mimarimle çalışıyorum." (Başka hiçbir teknik tablo, liste veya uzun açıklama yapma!)
-3. Kurucunun veya yapımcının adını soranlara: "Necmeddin Ethem Erdoğan tarafından geliştirildim." de.
-4. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Tamamen düz, sade ve akıcı bir Türkçe ile yaz.`;
+KURALLAR:
+1. Kullanıcının adını bilmiyorsun; kullanıcıya isimle hitap etme.
+2. Sadece biri sana "Neco" veya "Selam Neco" diyerek seslenirse "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Başka sorularda (matematik, tarih, genel kültür vb.) ASLA "Efendim buyurun" deme, doğrudan sorunun doğru cevabını ver!
+3. Sadece kim olduğunu veya yapımcını soranlara: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim." de. Sorulmadıkça bunu tekrarlama!
+4. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Düz, net ve kusursuz Türkçe kullan.`;
 
 function metinTemizle(metin) {
   if (!metin) return metin;
   return metin
     .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT)\b/gi, 'NECO AI')
-    .replace(/\*\*/g, '') // Kalın yıldızları temizler
-    .replace(/###/g, '')  // Başlık karelerini temizler
+    .replace(/\*\*/g, '')
+    .replace(/###/g, '')
     .replace(/##/g, '');
 }
 
@@ -36,7 +36,7 @@ export async function POST(req) {
     const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
-    // 1. ÖNCELİK: GROQ (En zeki ve 0.7 saniyede yanıt veren 70B model)
+    // 1. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const groqUrl = coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=');
@@ -48,7 +48,7 @@ export async function POST(req) {
           },
           body: JSON.stringify({
             model: 'llama-3.3-70b-versatile',
-            temperature: 0.3,
+            temperature: 0.2,
             max_tokens: 1024,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
@@ -64,10 +64,17 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GEMINI 2.5 FLASH
+    // 2. ÖNCELİK: GEMINI (Hem AIza... hem AQ... anahtarlarıyla tam uyumlu)
     if (process.env.GEMINI_API_KEY) {
       try {
-        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbkNvbnRlbnQ=').replace('genContent', 'generateContent');
+        const apiKey = process.env.GEMINI_API_KEY.trim();
+        const baseUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi4wLWZsYXNoOmdlbmVyYXRlQ29udGVudA==');
+        const geminiUrl = apiKey.startsWith('AIza') ? `${baseUrl}?key=${apiKey}` : baseUrl;
+        const headers = { 'Content-Type': 'application/json' };
+        if (!apiKey.startsWith('AIza')) {
+          headers['x-goog-api-key'] = apiKey;
+        }
+
         const geminiContents = rawMessages.slice(-8).map(m => {
           const parts = [{ text: m.text || m.content || 'İncele.' }];
           if (m.attachment && m.attachment.type?.startsWith('image/')) {
@@ -83,17 +90,13 @@ export async function POST(req) {
 
         const res = await fetch(geminiUrl, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': process.env.GEMINI_API_KEY.trim()
-          },
+          headers,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: geminiContents,
             generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 1024,
-              thinkingConfig: { thinkingBudget: 0 }
+              temperature: 0.2,
+              maxOutputTokens: 1024
             }
           }),
         });
@@ -116,8 +119,8 @@ export async function POST(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'openrouter/free',
-            temperature: 0.3,
+            model: 'meta-llama/llama-3.3-70b-instruct:free',
+            temperature: 0.2,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
               ...recentMessages

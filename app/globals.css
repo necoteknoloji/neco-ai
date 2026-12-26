@@ -13,12 +13,14 @@ body {
 /* Küçük Dönen Küre (Sadece cevap yazılırken) */
 .neco-ai-loader {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 54px;
+  height: 54px;
   display: flex;
   justify-content: center;
   align-items: center;
-  overflow: hidden;
+  overflow: visible;
+}
+
 }
 
 /* Büyük Açılış Küresi (Ana ekranda ortada duran) */

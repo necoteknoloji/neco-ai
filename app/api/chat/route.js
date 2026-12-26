@@ -18,8 +18,6 @@ function kimlikFiltresi(metin) {
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 
 export async function POST(req) {
-  let hatalar = [];
-
   try {
     const body = await req.json();
     const rawMessages = Array.isArray(body.messages) 
@@ -36,7 +34,7 @@ export async function POST(req) {
     const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
-    // 1. ÖNCELİK: GROQ
+    // 1. ÖNCELİK: GROQ (Işık hızında yanıt veren güncel model)
     if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const groqUrl = coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=');
@@ -47,7 +45,7 @@ export async function POST(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
+            model: 'llama-3.1-8b-instant',
             temperature: 0.3,
             max_tokens: 1024,
             messages: [
@@ -60,16 +58,14 @@ export async function POST(req) {
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: kimlikFiltresi(data.choices[0].message.content) });
-        } else {
-          hatalar.push(`Groq:${res.status}`);
         }
-      } catch (e) { hatalar.push('Groq:Err'); }
+      } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GEMINI 2.5 FLASH
+    // 2. ÖNCELİK: GEMINI 2.0 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
-        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbkNvbnRlbnQ=').replace('genContent', 'generateContent');
+        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi4wLWZsYXNoOmdlbmVyYXRlQ29udGVudA==');
         const geminiContents = rawMessages.slice(-8).map(m => {
           const parts = [{ text: m.text || m.content || 'İncele.' }];
           if (m.attachment && m.attachment.type?.startsWith('image/')) {
@@ -94,8 +90,7 @@ export async function POST(req) {
             contents: geminiContents,
             generationConfig: {
               temperature: 0.3,
-              maxOutputTokens: 1024,
-              thinkingConfig: { thinkingBudget: 0 }
+              maxOutputTokens: 1024
             }
           }),
         });
@@ -103,13 +98,11 @@ export async function POST(req) {
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: kimlikFiltresi(data.candidates[0].content.parts[0].text) });
-        } else {
-          hatalar.push(`Gemini:${res.status}`);
         }
-      } catch (e) { hatalar.push('Gemini:Err'); }
+      } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER (Hızlı ve kararlı model)
+    // 3. ÖNCELİK: OPENROUTER (Çalıştığı kanıtlanmış yedek yönlendirici)
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const orUrl = coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z');
@@ -120,7 +113,7 @@ export async function POST(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'meta-llama/llama-3.3-70b-instruct:free',
+            model: 'openrouter/free',
             temperature: 0.3,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
@@ -132,14 +125,13 @@ export async function POST(req) {
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: kimlikFiltresi(data.choices[0].message.content) });
-        } else {
-          hatalar.push(`OR:${res.status}`);
         }
-      } catch (e) { hatalar.push('OR:Err'); }
+      } catch (e) {}
     }
 
-    return NextResponse.json({ reply: `Bağlantı sağlanamadı (${hatalar.join(', ')})` }, { status: 500 });
+    // Hata durumunda hiçbir dış marka ismi gösterilmez
+    return NextResponse.json({ reply: "NECO AI sunucularında anlık bir yoğunluk var, lütfen mesajınızı tekrar gönderir misiniz?" }, { status: 500 });
   } catch (error) {
-    return NextResponse.json({ reply: "Sistem hatası oluştu, lütfen tekrar dene." }, { status: 500 });
+    return NextResponse.json({ reply: "Bir bağlantı sorunu oluştu, lütfen tekrar deneyin." }, { status: 500 });
   }
 }

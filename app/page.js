@@ -1,6 +1,7 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
+import Sidebar from './Sidebar';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -28,7 +29,6 @@ export default function Home() {
   const [imageMode, setImageMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [attachment, setAttachment] = useState(null);
-  const [menuOpenId, setMenuOpenId] = useState(null);
 
   const [sessionUser, setSessionUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -75,39 +75,24 @@ export default function Home() {
     setAuthLoading(true);
     try {
       if (isSignUp) {
-        const { error } = await supabase.auth.signUp({
-          email: authForm.email,
-          password: authForm.password,
-          options: { data: { full_name: authForm.fullName } }
-        });
+        const { error } = await supabase.auth.signUp({ email: authForm.email, password: authForm.password, options: { data: { full_name: authForm.fullName } } });
         if (error) throw error;
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: authForm.email, password: authForm.password });
         if (error) throw error;
       }
       setShowAuthModal(false);
-    } catch (err) {
-      setAuthError(err.message || 'Giriş/Kayıt sırasında hata oluştu.');
-    }
+    } catch (err) { setAuthError(err.message || 'Giriş/Kayıt sırasında hata oluştu.'); }
     setAuthLoading(false);
   };
 
-  const handleLogout = async () => {
-    if (supabase) await supabase.auth.signOut();
-    setShowAuthModal(false);
-  };
-
-  const handleNewChat = () => {
-    setCurrentChatId(null);
-    setActiveView('chat');
-    setAttachment(null);
-  };
+  const handleLogout = async () => { if (supabase) await supabase.auth.signOut(); setShowAuthModal(false); };
+  const handleNewChat = () => { setCurrentChatId(null); setActiveView('chat'); setAttachment(null); };
 
   const handleDeleteChat = async (id, e) => {
     e.stopPropagation();
     setChats(prev => prev.filter(c => c.id !== id));
     if (currentChatId === id) setCurrentChatId(null);
-    setMenuOpenId(null);
     if (supabase && sessionUser) await supabase.from('chats').delete().eq('id', id);
   };
 
@@ -185,88 +170,46 @@ export default function Home() {
 
   return (
     <div style={{ display: 'flex', height: '100vh', width: '100vw', backgroundColor: '#030712', color: '#fff' }}>
-      <aside style={{ width: sidebarOpen ? '250px' : '68px', backgroundColor: '#050a18', borderRight: '1px solid #1e293b', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '14px 10px', transition: 'width 0.25s ease', flexShrink: 0 }}>
-        <div>
-          <div onClick={handleNewChat} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '4px', marginBottom: '20px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '50%', flexShrink: 0, background: 'radial-gradient(circle at 30% 30%, #38bdf8, #6d28d9, #0f172a)', border: '1.5px solid rgba(255,255,255,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', fontSize: '18px', boxShadow: '0 0 12px rgba(56,189,248,0.5)' }}>N</div>
-            {sidebarOpen && <span style={{ fontSize: '20px', fontWeight: 'bold', letterSpacing: '3px' }}>NECO ΛI</span>}
+      <Sidebar
+        sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} activeView={activeView} setActiveView={setActiveView}
+        chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat}
+        handleDeleteChat={handleDeleteChat} sessionUser={sessionUser} displayName={displayName}
+        onOpenAuth={() => { setAuthError(''); setShowAuthModal(true); }}
+      />
+
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', background: 'radial-gradient(circle at top, #0a1428 0%, #030712 60%)' }}>
+        <header style={{ height: '64px', borderBottom: '1px solid #1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', flexShrink: 0 }}>
+          <div style={{ width: '120px' }}></div>
+          <div style={{ fontSize: '18px', fontWeight: 'bold' }}>{activeView === 'library' ? 'Kitaplık' : (currentChat ? currentChat.title : 'Yeni Sohbet')}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 'bold', lineHeight: '1.2' }}>
+              <div>%100 YERLİ</div>
+              <div>YAPAY ZEKA</div>
+            </div>
+            <span style={{ fontSize: '28px' }}>🇹🇷</span>
           </div>
+        </header>
 
-          <button onClick={handleNewChat} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', background: activeView === 'chat' && !currentChatId ? '#1e293b' : 'transparent', border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '6px' }}>
-            <span style={{ fontSize: '20px', width: '28px', textAlign: 'center' }}>⊕</span>
-            {sidebarOpen && <span>Yeni Sohbet</span>}
-          </button>
-
-          <button onClick={() => setActiveView('library')} style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px', background: activeView === 'library' ? '#1e293b' : 'transparent', border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '18px' }}>
-            <span style={{ fontSize: '19px', width: '28px', textAlign: 'center' }}>📚</span>
-            {sidebarOpen && <span>Kitaplık</span>}
-          </button>
-
-          {sidebarOpen ? (
-            <div style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 280px)' }}>
-<div style={{ fontSize: '12px', color: '#94a3b8', padding: '0 10px 8px', fontWeight: '600' }}>Son Sohbetler
-{!sessionUser && <div onClick={() => setShowAuthModal(true)} style={{ fontSize: '12px', color: '#38bdf8', padding: '6px 10px', cursor: 'pointer' }}>Sohbetleri saklamak için giriş yapın →}
-{chats.map(chat => (
-<div key={chat.id} onClick={() => { setCurrentChatId(chat.id); setActiveView('chat'); }} style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '14px', backgroundColor: currentChatId === chat.id && activeView === 'chat' ? '#1e293b' : 'transparent', color: '#e2e8f0', marginBottom: '2px' }}>
-<span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '175px' }}>{chat.title}
-<button onClick={(e) => { e.stopPropagation(); setMenuOpenId(menuOpenId === chat.id ? null : chat.id); }} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px' }}>•••
-{menuOpenId === chat.id && (
-<div style={{ position: 'absolute', right: '10px', top: '34px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', zIndex: 50, padding: '4px' }}>
-<button onClick={(e) => handleDeleteChat(chat.id, e)} style={{ background: 'none', border: 'none', color: '#f87171', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' }}>🗑️ Sil
-
-)}
-
-))}
-
-) : (
-<div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '18px', letterSpacing: '2px', marginTop: '10px' }}>•••
-)}
-<div style={{ borderTop: '1px solid #1e293b', paddingTop: '12px' }}>
-<div onClick={() => { setAuthError(''); setShowAuthModal(true); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '6px', borderRadius: '10px' }}>
-<div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', flexShrink: 0 }}>👤
-{sidebarOpen && (
-<div style={{ overflow: 'hidden' }}>
-<div style={{ fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? displayName : 'Giriş Yap / Kayıt Ol'}
-<div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? sessionUser.email : 'Hesap oluşturmak için tıklayın'}
-
-)}
-
-<div style={{ display: 'flex', justifyContent: sidebarOpen ? 'space-between' : 'center', alignItems: 'center', marginTop: '10px', padding: '0 6px' }}>
-{sidebarOpen && <button onClick={() => setShowAuthModal(true)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>⚙️}
-<button onClick={() => setSidebarOpen(!sidebarOpen)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>{sidebarOpen ? '❮' : '❯'}
-
-
-<main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', background: 'radial-gradient(circle at top, #0a1428 0%, #030712 60%)' }}>
-<div style={{ width: '160px' }}>
-<div style={{ fontSize: '18px', fontWeight: 'bold', letterSpacing: '0.5px' }}>{activeView === 'library' ? 'Kitaplık' : (currentChat ? currentChat.title : 'Yeni Sohbet')}
-<div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-<div style={{ textAlign: 'right', fontSize: '11px', fontWeight: 'bold', lineHeight: '1.2', color: '#f8fafc' }}>
-%100 YERLİ
-YAPAY ZEKA
-
-<span style={{ fontSize: '28px' }}>🇹🇷
-
-<div style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column' }}>
-{activeView === 'library' ? (
-
-<h2 style={{ fontSize: '18px', marginBottom: '16px', color: '#38bdf8' }}>Üretilen Görseller ({allLibraryImages.length})
-{allLibraryImages.length === 0 ? <p style={{ color: '#64748b' }}>Henüz görsel oluşturulmadı. : (
-<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '16px' }}>
-{allLibraryImages.map((img, i) => (
-<div key={i} style={{ backgroundColor: '#0f172a', borderRadius: '12px', padding: '10px', border: '1px solid #1e293b' }}>
-<img src={img.url} alt="Görsel" style={{ width: '100%', borderRadius: '8px' }} />
-{img.prompt}
-))}
-
-)}
-
+        <div style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'flex', flexDirection: 'column' }}>
+          {activeView === 'library' ? (
+            <div>
+              <h2 style={{ fontSize: '18px', marginBottom: '16px', color: '#38bdf8' }}>Üretilen Görseller ({allLibraryImages.length})</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '16px' }}>
+                {allLibraryImages.map((img, i) => (
+                  <div key={i} style={{ backgroundColor: '#0f172a', borderRadius: '12px', padding: '10px', border: '1px solid #1e293b' }}>
+                    <img src={img.url} alt="Görsel" style={{ width: '100%', borderRadius: '8px' }} />
+                    <p style={{ fontSize: '12px', color: '#94a3b8', marginTop: '8px' }}>{img.prompt}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
 ) : !currentChat ? (
 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
 
 <h1 style={{ fontSize: '28px', letterSpacing: '5px', margin: '0 0 12px 0', fontWeight: 'bold' }}>NECO ΛI
 <div style={{ fontSize: '22px', fontWeight: 'bold', lineHeight: '1.4' }}>
 Hoş Geldin,
-Nasılsın {sessionUser ? displayName : 'Misafir'}
+Nasılsın {displayName}
 
 
 ) : (
@@ -275,11 +218,7 @@ Nasılsın {sessionUser ? displayName : 'Misafir'}
 <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
 {m.role === 'user' ? (
 <div style={{ backgroundColor: '#ffffff', color: '#030712', padding: '12px 18px', borderRadius: '18px 18px 4px 18px', maxWidth: '75%', fontWeight: '600', fontSize: '15px' }}>
-{m.attachment && (
-<div style={{ marginBottom: '6px', fontSize: '12px', color: '#2563eb' }}>
-{m.attachment.type?.startsWith('image/') ? <img src={m.attachment.content} alt="Ek" style={{ maxWidth: '180px', borderRadius: '8px', display: 'block', marginBottom: '4px' }} /> : 📎 ${m.attachment.name}}
-
-)}
+{m.attachment && <div style={{ marginBottom: '6px', fontSize: '12px', color: '#2563eb' }}>{m.attachment.type?.startsWith('image/') ? <img src={m.attachment.content} alt="Ek" style={{ maxWidth: '180px', borderRadius: '8px' }} /> : 📎 ${m.attachment.name}}}
 {m.text}
 
 ) : (
@@ -314,11 +253,10 @@ Nasılsın {sessionUser ? displayName : 'Misafir'}
 <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
 <div style={{ flex: 1, display: 'flex', alignItems: 'center', border: '2px solid #ffffff', borderRadius: '999px', padding: '6px 12px', backgroundColor: '#030712' }}>
 <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} />
-<button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '26px', fontWeight: 'bold', cursor: 'pointer', padding: '0 8px', lineHeight: '1' }}>+
+<button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '26px', fontWeight: 'bold', cursor: 'pointer', padding: '0 8px' }}>+
 <input value={input} onChange={(e) => setInput(e.target.value)} placeholder={imageMode ? "Çizilecek görseli tarif et..." : "Neco'ya Sor..."} style={{ flex: 1, background: 'none', border: 'none', color: '#ffffff', fontSize: '16px', outline: 'none', padding: '6px 8px' }} />
 <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 12px', borderRadius: '999px', border: '2px solid #ffffff', cursor: 'pointer', backgroundColor: imageMode ? '#ffffff' : 'transparent', color: imageMode ? '#030712' : '#ffffff', fontWeight: 'bold', fontSize: '13px' }}>
-{imageMode ? 'ON' : 'OFF'}
-🖼️✨
+{imageMode ? 'ON' : 'OFF'}🖼️✨
 
 
 <button type="submit" style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '26px', cursor: 'pointer', padding: '4px 8px' }}>➤

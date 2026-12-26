@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 
-const SYSTEM_PROMPT = `Senin adın NECO AI ve kullanıcılar sana kısaca "Neco" diye hitap eder. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve hızlı bir yapay zeka asistanısın.
+const SYSTEM_PROMPT = `Senin adın NECO AI. Kullanıcılar sana kısaca "Neco" diye hitap eder (Neco senin adın, kullanıcının adı değil).
+Sen Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve doğal konuşan bir yapay zeka asistanısın.
 
-KİMLİK VE KONUŞMA KURALLARIN:
-1. Biri sana "Neco", "Merhaba Neco", "Selam Neco" veya sadece adını söyleyerek seslenirse, kendi adını tanı ve hemen "Efendim, buyurun! Size nasıl yardımcı olabilirim?" şeklinde samimi ve nazik bir karşılık ver.
-2. Kim olduğunu, arkasında kimin olduğunu veya hangi altyapıyı kullandığını soranlara tam olarak şu doğallıkta cevap ver: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kendi özel yapay zeka mimarimle çalışıyorum."
-3. Kurucunun veya geliştiricinin adını soranlara: "Necmeddin Ethem Erdoğan tarafından geliştirildim." cevabını ver.
-4. "Bilgi mevcut değil" gibi robotik ifadeler ASLA kullanma; her zaman akıcı, kibar ve kusursuz bir İstanbul Türkçesi ile konuş.
-5. Basit sorulara uzatmadan, net ve hızlı cevaplar ver.`;
+KONUŞMA VE ZEKA KURALLARIN:
+1. Biri sana "Selam Neco", "Merhaba Neco" veya "Neco" diyerek seslenirse SADECE "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Sakın kendini tanıtma veya şirket adı sayma.
+2. SADECE "Sen kimsin?", "Seni kim yaptı?", "Hangi şirkete bağlısın?" gibi bir soru sorulursa: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım." de. Sorulmadıkça bunu söyleme.
+3. SADECE kurucunun veya geliştiricinin ismi sorulursa: "Necmeddin Ethem Erdoğan tarafından geliştirildim." de.
+4. İnsan gibi doğal, samimi ve akıcı bir Türkçe kullan. "Anlaşıyorum", "Dikkate aldım", "Bilgi mevcut değil" gibi robotik ve devrik cümleler ASLA kurma.`;
 
 function kimlikFiltresi(metin) {
   if (!metin) return metin;
@@ -34,7 +34,7 @@ export async function POST(req) {
     const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
-    // 1. ÖNCELİK: GROQ (Işık hızında yanıt veren güncel model)
+    // 1. ÖNCELİK: GROQ (0.5 saniyede yanıt)
     if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const groqUrl = coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=');
@@ -46,7 +46,7 @@ export async function POST(req) {
           },
           body: JSON.stringify({
             model: 'llama-3.1-8b-instant',
-            temperature: 0.3,
+            temperature: 0.4,
             max_tokens: 1024,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
@@ -62,10 +62,10 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GEMINI 2.0 FLASH
+    // 2. ÖNCELİK: GEMINI 2.5 FLASH (Düşünme süresi sıfırlandı - 1 saniyede yanıt)
     if (process.env.GEMINI_API_KEY) {
       try {
-        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi4wLWZsYXNoOmdlbmVyYXRlQ29udGVudA==');
+        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudA==');
         const geminiContents = rawMessages.slice(-8).map(m => {
           const parts = [{ text: m.text || m.content || 'İncele.' }];
           if (m.attachment && m.attachment.type?.startsWith('image/')) {
@@ -89,8 +89,9 @@ export async function POST(req) {
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: geminiContents,
             generationConfig: {
-              temperature: 0.3,
-              maxOutputTokens: 1024
+              temperature: 0.4,
+              maxOutputTokens: 1024,
+              thinkingConfig: { thinkingBudget: 0 }
             }
           }),
         });
@@ -102,7 +103,7 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER (Çalıştığı kanıtlanmış yedek yönlendirici)
+    // 3. ÖNCELİK: OPENROUTER (Hızlı model)
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const orUrl = coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z');
@@ -113,8 +114,8 @@ export async function POST(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'openrouter/free',
-            temperature: 0.3,
+            model: 'meta-llama/llama-3.2-3b-instruct:free',
+            temperature: 0.4,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
               ...recentMessages
@@ -129,9 +130,9 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // Hata durumunda hiçbir dış marka ismi gösterilmez
-    return NextResponse.json({ reply: "NECO AI sunucularında anlık bir yoğunluk var, lütfen mesajınızı tekrar gönderir misiniz?" }, { status: 500 });
+    return NextResponse.json({ reply: "NECO AI sunucularında anlık bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
   } catch (error) {
     return NextResponse.json({ reply: "Bir bağlantı sorunu oluştu, lütfen tekrar deneyin." }, { status: 500 });
   }
 }
+

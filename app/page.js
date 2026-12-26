@@ -51,7 +51,9 @@ export default function Home() {
     e.stopPropagation();
     setChats(prev => prev.filter(c => c.id !== id));
     if (currentChatId === id) setCurrentChatId(null);
-    if (supabase && sessionUser) await supabase.from('chats').delete().eq('id', id);
+    if (supabase && sessionUser) {
+      try { await supabase.from('chats').delete().eq('id', id); } catch {}
+    }
   };
 
   const handleFileChange = (e) => {
@@ -69,7 +71,7 @@ export default function Home() {
   };
 
   const handleSend = async (e) => {
-    e.preventDefault();
+    if (e && e.preventDefault) e.preventDefault();
     if ((!input.trim() && !attachment) || loading) return;
 
     const userText = input.trim() || (attachment ? `${attachment.name} dosyasını incele` : '');
@@ -81,14 +83,29 @@ export default function Home() {
     const userMsg = { role: 'user', text: userText, attachment: currentAttachment };
     let targetChatId = currentChatId;
     let updatedMessages = [];
+    let isSavedInDb = false;
 
     if (!targetChatId) {
       const title = userText.slice(0, 28) + (userText.length > 28 ? '...' : '');
       updatedMessages = [userMsg];
+
       if (supabase && sessionUser) {
-        const { data, error } = await supabase.from('chats').insert([{ user_id: sessionUser.id, title, messages: updatedMessages }]).select().single();
-        if (!error && data) { targetChatId = data.id; setChats(prev => [data, ...prev]); setCurrentChatId(targetChatId); }
-      } else {
+        try {
+          const { data, error } = await supabase
+            .from('chats')
+            .insert([{ user_id: sessionUser.id, title, messages: updatedMessages }])
+            .select()
+            .single();
+          if (!error && data) {
+            targetChatId = data.id;
+            isSavedInDb = true;
+            setChats(prev => [data, ...prev]);
+            setCurrentChatId(targetChatId);
+          }
+        } catch {}
+      }
+
+      if (!targetChatId) {
         targetChatId = Date.now().toString();
         setChats(prev => [{ id: targetChatId, title, messages: updatedMessages }, ...prev]);
         setCurrentChatId(targetChatId);
@@ -97,6 +114,7 @@ export default function Home() {
       const existing = chats.find(c => c.id === targetChatId);
       updatedMessages = [...(existing?.messages || []), userMsg];
       setChats(prev => prev.map(c => c.id === targetChatId ? { ...c, messages: updatedMessages } : c));
+      isSavedInDb = true;
     }
 
     setLoading(true);
@@ -119,9 +137,11 @@ export default function Home() {
     const finalMessages = [...updatedMessages, aiMsg];
     setChats(prev => prev.map(c => c.id === targetChatId ? { ...c, messages: finalMessages } : c));
 
-    if (supabase && sessionUser && targetChatId) {
-      const dbMessages = finalMessages.map(m => m.image ? { role: m.role, text: m.text } : m);
-      await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
+    if (supabase && sessionUser && isSavedInDb) {
+      try {
+        const dbMessages = finalMessages.map(m => m.image ? { role: m.role, text: m.text } : m);
+        await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
+      } catch {}
     }
     setLoading(false);
   };

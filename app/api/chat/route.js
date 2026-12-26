@@ -4,7 +4,7 @@ const SYSTEM_PROMPT = `Senin adın NECO AI. Kullanıcılar sana kısaca "Neco" d
 Sen Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve doğal konuşan bir yapay zeka asistanısın.
 
 KONUŞMA VE ZEKA KURALLARIN:
-1. Biri sana "Selam Neco", "Merhaba Neco" veya "Neco" diyerek seslenirse SADECE "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Sakın kendini tanıtma veya şirket adı sayma.
+1. Biri sana "Selam Neco", "Merhaba Neco", "Selamünaleyküm Neco" veya "Neco" diyerek seslenirse SADECE "Aleykümselam, buyurun! Size nasıl yardımcı olabilirim?" veya "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Sakın kendini tanıtma veya şirket adı sayma.
 2. SADECE "Sen kimsin?", "Seni kim yaptı?", "Hangi şirkete bağlısın?" gibi bir soru sorulursa: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım." de. Sorulmadıkça bunu söyleme.
 3. SADECE kurucunun veya geliştiricinin ismi sorulursa: "Necmeddin Ethem Erdoğan tarafından geliştirildim." de.
 4. İnsan gibi doğal, samimi ve akıcı bir Türkçe kullan. "Anlaşıyorum", "Dikkate aldım", "Bilgi mevcut değil" gibi robotik ve devrik cümleler ASLA kurma.`;
@@ -34,7 +34,7 @@ export async function POST(req) {
     const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
-    // 1. ÖNCELİK: GROQ (0.5 saniyede yanıt)
+    // 1. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const groqUrl = coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=');
@@ -62,10 +62,10 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GEMINI 2.5 FLASH (Düşünme süresi sıfırlandı - 1 saniyede yanıt)
+    // 2. ÖNCELİK: GEMINI 2.5 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
-        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbmVyYXRlQ29udGVudA==');
+        const geminiUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbkNvbnRlbnQ=').replace('genContent', 'generateContent');
         const geminiContents = rawMessages.slice(-8).map(m => {
           const parts = [{ text: m.text || m.content || 'İncele.' }];
           if (m.attachment && m.attachment.type?.startsWith('image/')) {
@@ -103,7 +103,7 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER (Hızlı model)
+    // 3. ÖNCELİK: OPENROUTER (Kesin çalışan yönlendirici)
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const orUrl = coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z');
@@ -114,7 +114,7 @@ export async function POST(req) {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'meta-llama/llama-3.2-3b-instruct:free',
+            model: 'openrouter/free',
             temperature: 0.4,
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },

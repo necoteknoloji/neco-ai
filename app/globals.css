@@ -4,19 +4,33 @@
 
 body {
   margin: 0;
-  background-color: #050811;
+  background-color: #030712;
   color: #f8fafc;
   font-family: 'Segoe UI', Roboto, sans-serif;
+  overflow: hidden;
 }
 
+/* Küçük Dönen Küre (Sadece cevap yazılırken) */
 .neco-ai-loader {
   position: relative;
-  width: 90px;
-  height: 90px;
+  width: 44px;
+  height: 44px;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin: 0 auto 8px auto;
+  overflow: hidden;
+}
+
+/* Büyük Açılış Küresi (Ana ekranda ortada duran) */
+.neco-ai-hero-orb {
+  position: relative;
+  width: 115px;
+  height: 115px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 16px auto;
+  overflow: hidden;
 }
 
 .blob-top-left {
@@ -27,8 +41,7 @@ body {
   border-radius: 62% 38% 52% 48% / 58% 42% 58% 42%;
   filter: blur(4px);
   opacity: 0.95;
-  transform-origin: center;
-  animation: spinAndBreathe1 6s ease-in-out infinite;
+  animation: spinAndBreathe1 2s ease-in-out infinite;
 }
 
 .blob-bottom-left {
@@ -39,7 +52,7 @@ body {
   border-radius: 45% 55% 60% 40% / 50% 60% 40% 50%;
   filter: blur(5px);
   opacity: 0.9;
-  animation: spinAndBreathe2 7s ease-in-out infinite;
+  animation: spinAndBreathe2 2.3s ease-in-out infinite;
 }
 
 .blob-bottom-right {
@@ -50,7 +63,7 @@ body {
   border-radius: 52% 48% 42% 58% / 44% 56% 44% 56%;
   filter: blur(5px);
   opacity: 0.9;
-  animation: spinAndBreathe1 6.5s ease-in-out infinite reverse;
+  animation: spinAndBreathe1 2.1s ease-in-out infinite reverse;
 }
 
 .silk-orb-core {
@@ -64,9 +77,16 @@ body {
     radial-gradient(circle at 30% 72%, rgba(124, 58, 237, 0.95) 0%, transparent 50%),
     radial-gradient(circle at 68% 72%, rgba(217, 70, 239, 0.85) 0%, transparent 45%),
     radial-gradient(circle at 50% 52%, #090d16 18%, #1e1b4b 65%, #0f172a 100%);
-  box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.5);
-  animation: coreSpinPulse 5s ease-in-out infinite;
+  box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.5);
+  animation: coreSpinPulse 1.8s ease-in-out infinite;
   z-index: 1;
+}
+
+.neco-ai-hero-orb .blob-top-left,
+.neco-ai-hero-orb .blob-bottom-left,
+.neco-ai-hero-orb .blob-bottom-right,
+.neco-ai-hero-orb .silk-orb-core {
+  animation-duration: 7s;
 }
 
 .glass-ring {
@@ -74,11 +94,11 @@ body {
   width: 83%;
   height: 83%;
   border-radius: 50%;
-  border: 1.8px solid rgba(255, 255, 255, 0.82);
+  border: 1.8px solid rgba(255, 255, 255, 0.85);
   box-shadow: 
-    -6px -6px 14px -4px rgba(255, 255, 255, 0.75),
-    6px 6px 14px -4px rgba(103, 232, 249, 0.65),
-    inset 0 0 12px rgba(255, 255, 255, 0.25);
+    -4px -4px 10px -2px rgba(255, 255, 255, 0.7),
+    4px 4px 10px -2px rgba(103, 232, 249, 0.65),
+    inset 0 0 10px rgba(255, 255, 255, 0.25);
   z-index: 2;
 }
 
@@ -87,33 +107,19 @@ body {
   z-index: 3;
   width: 48%;
   height: 48%;
-  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.55));
-  transition: transform 0.4s ease, filter 0.4s ease;
-}
-
-.neco-ai-loader.idle .blob-top-left     { animation-duration: 7s; }
-.neco-ai-loader.idle .blob-bottom-left  { animation-duration: 8s; }
-.neco-ai-loader.idle .blob-bottom-right { animation-duration: 7.5s; }
-.neco-ai-loader.idle .silk-orb-core     { animation-duration: 6s; }
-
-.neco-ai-loader.thinking .blob-top-left     { animation-duration: 1.8s; }
-.neco-ai-loader.thinking .blob-bottom-left  { animation-duration: 2.1s; }
-.neco-ai-loader.thinking .blob-bottom-right { animation-duration: 1.9s; }
-.neco-ai-loader.thinking .silk-orb-core     { animation-duration: 1.5s; }
-.neco-ai-loader.thinking .logo-n-svg {
-  filter: drop-shadow(0 0 12px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 22px rgba(56, 189, 248, 0.75));
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.75));
 }
 
 @keyframes spinAndBreathe1 {
   0% { transform: rotate(0deg) scale(0.96); }
-  50% { transform: rotate(180deg) scale(1.07); }
+  50% { transform: rotate(180deg) scale(1.06); }
   100% { transform: rotate(360deg) scale(0.96); }
 }
 
 @keyframes spinAndBreathe2 {
-  0% { transform: rotate(360deg) scale(1.06); }
+  0% { transform: rotate(360deg) scale(1.05); }
   50% { transform: rotate(180deg) scale(0.95); }
-  100% { transform: rotate(0deg) scale(1.06); }
+  100% { transform: rotate(0deg) scale(1.05); }
 }
 
 @keyframes coreSpinPulse {

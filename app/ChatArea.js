@@ -1,8 +1,8 @@
 'use client';
 import { useRef, useEffect } from 'react';
 
-const OrbGraphic = ({ isHero = false }) => (
-  <div className={isHero ? 'neco-ai-hero-orb' : 'neco-ai-loader'}>
+const ThinkingOrb = () => (
+  <div className="neco-ai-loader">
     <div className="blob-top-left" />
     <div className="blob-bottom-left" />
     <div className="blob-bottom-right" />
@@ -54,8 +54,8 @@ export default function ChatArea({
           </div>
         ) : !currentChat ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-            <OrbGraphic isHero={true} />
-            <h1 style={{ fontSize: '28px', letterSpacing: '5px', margin: '0 0 12px 0', fontWeight: 'bold' }}>NECO ΛI</h1>
+            <img src="/icon.png" alt="NECO AI" style={{ width: '110px', height: '110px', borderRadius: '50%', objectFit: 'cover', marginBottom: '16px', boxShadow: '0 0 30px rgba(56, 189, 248, 0.35)' }} />
+            <img src="/wordmark.png" alt="NECO AI" style={{ height: '36px', objectFit: 'contain', marginBottom: '14px' }} />
             <div style={{ fontSize: '22px', fontWeight: 'bold', lineHeight: '1.4' }}>
               <div>Hoş Geldin,</div>
               <div>Nasılsın {displayName}</div>
@@ -85,7 +85,7 @@ export default function ChatArea({
             ))}
             {loading && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
-                <div style={{ padding: '4px', border: '1px solid #334155', borderRadius: '8px', backgroundColor: '#050a18' }}><OrbGraphic isHero={false} /></div>
+                <div style={{ padding: '4px', border: '1px solid #334155', borderRadius: '8px', backgroundColor: '#050a18' }}><ThinkingOrb /></div>
                 <span style={{ fontSize: '13px', color: '#38bdf8' }}>{imageMode ? 'NECO AI görseli çiziyor...' : 'NECO AI yanıt hazırlıyor...'}</span>
               </div>
             )}

@@ -12,8 +12,8 @@ body {
 
 .neco-ai-loader {
   position: relative;
-  width: 54px;
-  height: 54px;
+  width: 48px;
+  height: 48px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -64,7 +64,7 @@ body {
     radial-gradient(circle at 30% 72%, rgba(124, 58, 237, 0.95) 0%, transparent 50%),
     radial-gradient(circle at 68% 72%, rgba(217, 70, 239, 0.85) 0%, transparent 45%),
     radial-gradient(circle at 50% 52%, #090d16 18%, #1e1b4b 65%, #0f172a 100%);
-  box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.5);
+  box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.5);
   animation: coreSpinPulse 1.8s ease-in-out infinite;
   z-index: 1;
 }
@@ -106,4 +106,46 @@ body {
   0% { transform: rotate(0deg) scale(0.98); }
   50% { transform: rotate(180deg) scale(1.03); }
   100% { transform: rotate(360deg) scale(0.98); }
+}
+
+/* Mobil ve Masaüstü Uyumlu Kenar Çubuğu */
+.sidebar-panel {
+  width: 255px;
+  background-color: #050a18;
+  border-right: 1px solid #1e293b;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 14px 10px;
+  transition: transform 0.25s ease, width 0.25s ease;
+  flex-shrink: 0;
+  z-index: 60;
+}
+
+.sidebar-panel.collapsed {
+  width: 68px;
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-menu-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sidebar-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 265px !important;
+    transform: translateX(-100%);
+    box-shadow: 10px 0 30px rgba(0, 0, 0, 0.8);
+  }
+  .sidebar-panel.mobile-open {
+    transform: translateX(0);
+  }
 }

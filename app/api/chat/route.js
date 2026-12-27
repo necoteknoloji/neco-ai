@@ -50,10 +50,13 @@ export async function POST(req) {
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
-    // Sadece "Neco" veya "Selam Neco" denilirse yapay zekayı yormadan anında yanıt ver
+    // Sadece "Neco" veya "Selam Neco" denilirse anında yanıt ver
     if (!hasImage && /^(neco|selam neco|merhaba neco|slm neco)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
     }
+
+    // Kullanıcının gerçekten kimlik/yapımcı sorup sormadığını kontrol et
+    const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
 
     const bugun = new Date().toLocaleDateString('tr-TR', {
       timeZone: 'Europe/Istanbul',
@@ -61,23 +64,21 @@ export async function POST(req) {
     });
 
     let webBilgisi = '';
-    const selamMi = /^(selam|merhaba|slm|mrb|nasılsın|kimsin|sen kimsin)[!?. ]*$/i.test(userQuestion);
+    const selamMi = /^(selam|merhaba|slm|mrb|nasılsın)[!?. ]*$/i.test(userQuestion);
     
-    if (!hasImage && !selamMi && userQuestion.length > 3) {
+    if (!hasImage && !selamMi && !kimlikSorusuMu && userQuestion.length > 3) {
       webBilgisi = await webAramasiYap(userQuestion);
     }
 
-    const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve internete erişimi olan bir yapay zeka asistanısın.
-Bugünün tarihi: ${bugun}.
+    // Sadece kimlik sorulursa o bilgiyi talimata ekle, normal sorularda hiç bahsetme!
+    const kimlikTalimati = kimlikSorusuMu
+      ? `Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`
+      : `Kendini ASLA tanıtma. Adından, Nivoress'ten, Neco Teknoloji'den veya kurucundan kesinlikle bahsetme. Doğrudan sorulan soruya odaklan ve cevabı ver.`;
 
-KURALLAR:
-1. Kullanıcının adını bilmiyorsun; kullanıcıya isimle hitap etme.
-2. Kullanıcının sorduğu soruyu önceki sohbet mesajlarıyla bağlantılı olarak değerlendir ve doğrudan sorunun cevabını ver.
-3. Sadece kim olduğunu veya yapımcını soranlara: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim." de. Sorulmadıkça bunu tekrarlama.
-4. Aşağıda [İNTERNET ARAMA SONUÇLARI] varsa mutlaka bu güncel bilgilere dayanarak cevap ver.
-5. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Düz, net ve akıcı Türkçe kullan.
-
-${webBilgisi ? `[İNTERNET ARAMA SONUÇLARI]:\n${webBilgisi}` : ''}`;
+    const SYSTEM_PROMPT = `Sen zeki, doğal ve akıcı Türkçe konuşan bir yapay zeka asistanısın. Bugünün tarihi: ${bugun}.
+${kimlikTalimati}
+Önceki sohbet mesajlarıyla bağlantıyı koru. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma.
+${webBilgisi ? `\n[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -99,7 +100,7 @@ ${webBilgisi ? `[İNTERNET ARAMA SONUÇLARI]:\n${webBilgisi}` : ''}`;
             {
               role: 'user',
               content: [
-                { type: 'text', text: userQuestion || 'Bu görselde ne var, detaylıca açıkla.' },
+                { type: 'text', text: userQuestion || 'Bu görseli Türkçe açıkla.' },
                 { type: 'image_url', image_url: { url: lastMsg.attachment.content } }
               ]
             }
@@ -167,30 +168,19 @@ ${webBilgisi ? `[İNTERNET ARAMA SONUÇLARI]:\n${webBilgisi}` : ''}`;
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER (Görsel varsa VL modeli, yoksa hızlı metin modeli)
-    if (process.env.OPENROUTER_API_KEY) {
+    // 3. ÖNCELİK: OPENROUTER YEDEK
+    if (process.env.OPENROUTER_API_KEY && !hasImage) {
       try {
-        const orUrl = coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z');
-        const orMessages = hasImage
-          ? [{
-              role: 'user',
-              content: [
-                { type: 'text', text: `${SYSTEM_PROMPT}\n\nSoru: ${userQuestion || 'Bu görselde ne görüyorsun, Türkçe açıkla.'}` },
-                { type: 'image_url', image_url: { url: lastMsg.attachment.content } }
-              ]
-            }]
-          : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory];
-
-        const res = await fetch(orUrl, {
+        const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: hasImage ? 'qwen/qwen2.5-vl-72b-instruct:free' : 'openrouter/free',
+            model: 'openrouter/free',
             temperature: 0.2,
-            messages: orMessages,
+            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
           }),
         });
 
@@ -201,7 +191,7 @@ ${webBilgisi ? `[İNTERNET ARAMA SONUÇLARI]:\n${webBilgisi}` : ''}`;
       } catch (e) {}
     }
 
-    return NextResponse.json({ reply: "NECO AI sunucularında kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
+    return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
   } catch (error) {
     return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
   }

@@ -11,6 +11,77 @@ function metinTemizle(metin) {
     .replace(/##/g, '');
 }
 
+// 1. DAHİLİ AKILLI HESAP MAKİNESİ (Yapay zekaya gitmeden 0.001 sn'de kesin hesap)
+function dahiliHesapMakinesi(soru) {
+  let temiz = soru.toLowerCase().trim()
+    .replace(/[=?]/g, '')
+    .replace(/kaçtır|kaç eder|hesapla|sonucu nedir|nedir/g, '')
+    .trim();
+
+  // Yüzde hesaplama örneği: "1500'ün %18'i" veya "200 %25"
+  const yuzdeMatch = temiz.match(/^(\d+(?:[.,]\d+)?)\s*(?:'?[ıiuü]n|'n[ıiuü]n)?\s*%\s*(\d+(?:[.,]\d+)?)(?:'?[ıiuüsi])?$/);
+  if (yuzdeMatch) {
+    const sayi = parseFloat(yuzdeMatch[1].replace(',', '.'));
+    const oran = parseFloat(yuzdeMatch[2].replace(',', '.'));
+    const sonuc = (sayi * oran) / 100;
+    return `${sayi.toLocaleString('tr-TR')} sayısının %${oran} oranı: ${sonuc.toLocaleString('tr-TR')}`;
+  }
+
+  // Karekök örneği: "karekök 144" veya "√144"
+  const kokMatch = temiz.match(/^(?:karekök|kök|√)\s*(\d+(?:[.,]\d+)?)$/);
+  if (kokMatch) {
+    const sayi = parseFloat(kokMatch[1].replace(',', '.'));
+    return `√${sayi} = ${Math.sqrt(sayi).toLocaleString('tr-TR')}`;
+  }
+
+  // Standart dört işlem, üs ve parantezli ifadeler (Örn: 58x58, (120+45)*3, 2^10)
+  let ifade = temiz
+    .replace(/x|×|\*/g, '*')
+    .replace(/÷|:/g, '/')
+    .replace(/\^/g, '**')
+    .replace(/,/g, '.')
+    .replace(/\s+/g, '');
+
+  // Sadece sayı ve matematik operatörlerinden oluşuyorsa güvenli hesapla
+  if (/^[0-9+\-*/().]+$/.test(ifade) && /[+\-*/]/.test(ifade)) {
+    try {
+      const sonuc = Function(`"use strict"; return (${ifade})`)();
+      if (typeof sonuc === 'number' && isFinite(sonuc)) {
+        const formatli = Number.isInteger(sonuc)
+          ? sonuc.toLocaleString('tr-TR')
+          : sonuc.toLocaleString('tr-TR', { maximumFractionDigits: 6 });
+        return `Sonuç: ${formatli}`;
+      }
+    } catch (e) {}
+  }
+  return null;
+}
+
+// 2. CANLI TDK GÜNCEL TÜRKÇE SÖZLÜK SORGUSU
+async function tdkSozlukSorgula(kelime) {
+  try {
+    const tdkUrl = `${coz('aHR0cHM6Ly9zb3psb2suZ292LnRyL2d0cz9hcmE9')}${encodeURIComponent(kelime.toLocaleLowerCase('tr-TR'))}`;
+    const controller = new AbortController();
+    const id = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(tdkUrl, { signal: controller.signal });
+    clearTimeout(id);
+
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data) && data[0]?.anlamlarListe) {
+        const madde = data[0].madde;
+        const anlamlar = data[0].anlamlarListe
+          .slice(0, 3)
+          .map((a, idx) => `${idx + 1}. ${a.anlam}`)
+          .join('\n');
+        return `[TDK GÜNCEL TÜRKÇE SÖZLÜK - "${madde}"]:\n${anlamlar}`;
+      }
+    }
+  } catch (e) {}
+  return '';
+}
+
+// 3. CANLI WEB ARAMASI (Tavily)
 async function webAramasiYap(sorgu) {
   const tavilyKey = process.env.TAVILY_API_KEY?.trim();
   if (!tavilyKey || !sorgu) return '';
@@ -50,12 +121,20 @@ export async function POST(req) {
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
-    // 1. Sadece "Neco" veya "Selam Neco" denilirse anında yanıt ver
+    // 1. ÖNCE DAHİLİ HESAP MAKİNESİNİ KONTROL ET (Yapay zekaya gitmeden anında çözer)
+    if (!hasImage) {
+      const hesapSonucu = dahiliHesapMakinesi(userQuestion);
+      if (hesapSonucu) {
+        return NextResponse.json({ reply: hesapSonucu });
+      }
+    }
+
+    // 2. "Neco" veya "Selam Neco" hitabı
     if (!hasImage && /^(neco|selam neco|merhaba neco|slm neco)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
     }
 
-    // 2. "eee", "aaa", "???" gibi anlamsız veya tek harfli mesajlarda saçmalamayı önle
+    // 3. Anlamsız tek harf veya sembol kontrolü
     const anlamsizMi = !hasImage && (
       userQuestion.length < 2 ||
       /^(.)\1+[!?. ]*$/i.test(userQuestion) ||
@@ -65,25 +144,35 @@ export async function POST(req) {
       return NextResponse.json({ reply: "Buyurun, sizi dinliyorum. Size nasıl yardımcı olabilirim?" });
     }
 
-    // 3. Kullanıcının gerçekten kimlik/yapımcı sorup sormadığını kontrol et
     const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
+    const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım|noktalama|imla)/i.test(userQuestion);
 
     const bugun = new Date().toLocaleDateString('tr-TR', {
       timeZone: 'Europe/Istanbul',
       day: 'numeric', month: 'long', year: 'numeric', weekday: 'long'
     });
 
-    let webBilgisi = '';
-    const selamMi = /^(selam|merhaba|slm|mrb|nasılsın)[!?. ]*$/i.test(userQuestion);
-    
-    if (!hasImage && !selamMi && !kimlikSorusuMu && userQuestion.length > 3) {
-      webBilgisi = await webAramasiYap(userQuestion);
+    // TDK Sözlük veya Web Araması yap
+    let ekBilgi = '';
+    if (!hasImage && tdkSorusuMu) {
+      const tirnakIci = userQuestion.match(/["'“]([^"'”]+)["'”]/);
+      const hedefKelime = tirnakIci ? tirnakIci[1] : userQuestion.replace(/(tdk|göre|kelimesinin|anlamı|nedir|ne demek|nasıl yazılır|\?)/gi, '').trim().split(' ')[0];
+      if (hedefKelime && hedefKelime.length > 1) {
+        ekBilgi = await tdkSozlukSorgula(hedefKelime);
+      }
     }
 
-    // Normal sorularda şirket/kurucu adı hiç geçmez; sadece kimlik sorulursa eklenir
+    const selamMi = /^(selam|merhaba|slm|mrb|nasılsın)[!?. ]*$/i.test(userQuestion);
+    if (!ekBilgi && !hasImage && !selamMi && !kimlikSorusuMu && userQuestion.length > 3) {
+      ekBilgi = await webAramasiYap(userQuestion);
+    }
+
     const SYSTEM_PROMPT = kimlikSorusuMu
       ? `Sen NECO AI'sın. Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`
-      : `Sen yardımcı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}. Önceki sohbet mesajlarıyla bağlantıyı koru ve doğrudan sorulan soruya net, düz metin (yıldız veya kare işareti kullanmadan) cevap ver.${webBilgisi ? `\n\n[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
+      : `Sen TDK Güncel Türkçe Sözlük ve Yazım Kılavuzu kurallarına hakim, akıcı ve kusursuz Türkçe konuşan zeki bir asistansın. Bugünün tarihi: ${bugun}.
+- Tüm cevaplarında TDK yazım ve noktalama kurallarına (bağlaç olan de/da ve ki'nin ayrı yazımı, kesme işaretleri, virgül kullanımı) titizlikle uy.
+- Kullanıcı bir metin gönderip yazım/noktalama kontrolü isterse, önce metnin düzeltilmiş halini sun, ardından hangi hataları düzelttiğini maddeler halinde kısaca açıkla.
+- Önceki sohbet mesajlarıyla bağlantıyı koru. Yazılarında yıldız (*) veya kare (#) işareti kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -156,49 +245,43 @@ export async function POST(req) {
           ? [{ role: 'user', parts }]
           : formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
 
-        const res = await fetch(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents,
-            generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
-          }),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.candidates[0].content.parts[0].text) });
-        }
-      } catch (e) {}
-    }
-
-    // 3. ÖNCELİK: OPENROUTER YEDEK
-    if (process.env.OPENROUTER_API_KEY && !hasImage) {
-      try {
-        const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'openrouter/free',
-            temperature: 0.2,
-            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
-          }),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-        }
-      } catch (e) {}
-    }
-
-    return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
-  } catch (error) {
-    return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
-  }
+        const res = await fetch(url,method: 'POST',
+headers,
+body: JSON.stringify({
+systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+contents,
+generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
+}),
+});
+if (res.ok) {
+const data = await res.json();
+return NextResponse.json({ reply: metinTemizle(data.candidates[0].content.parts[0].text) });
 }
-
+} catch (e) {}
+}
+// 3. ÖNCELİK: OPENROUTER YEDEK
+if (process.env.OPENROUTER_API_KEY && !hasImage) {
+try {
+const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
+method: 'POST',
+headers: {
+'Authorization': Bearer ${process.env.OPENROUTER_API_KEY.trim()},
+'Content-Type': 'application/json',
+},
+body: JSON.stringify({
+model: 'openrouter/free',
+temperature: 0.2,
+messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
+}),
+});
+if (res.ok) {
+const data = await res.json();
+return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+}
+} catch (e) {}
+}
+return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
+} catch (error) {
+return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
+}
+}

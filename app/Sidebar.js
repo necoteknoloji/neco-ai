@@ -2,100 +2,151 @@
 import { useState } from 'react';
 
 export default function Sidebar({
-  sidebarOpen, setSidebarOpen, activeView, setActiveView,
-  chats, currentChatId, setCurrentChatId, handleNewChat,
-  handleDeleteChat, sessionUser, displayName, onOpenAuth
+  sidebarOpen, setSidebarOpen, mobileOpen, setMobileOpen,
+  activeView, setActiveView, chats, currentChatId, setCurrentChatId,
+  handleNewChat, handleDeleteChat, handleRenameChat,
+  sessionUser, displayName, onOpenAuth
 }) {
   const [menuOpenId, setMenuOpenId] = useState(null);
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+
+  const startRename = (chat, e) => {
+    e.stopPropagation();
+    setEditingId(chat.id);
+    setEditTitle(chat.title);
+    setMenuOpenId(null);
+  };
+
+  const submitRename = (id, e) => {
+    if (e) e.preventDefault();
+    if (editTitle.trim()) {
+      handleRenameChat(id, editTitle.trim());
+    }
+    setEditingId(null);
+  };
+
+  const selectChat = (id) => {
+    setCurrentChatId(id);
+    setActiveView('chat');
+    setMobileOpen(false);
+  };
 
   return (
-    <aside style={{
-      width: sidebarOpen ? '250px' : '68px', backgroundColor: '#050a18',
-      borderRight: '1px solid #1e293b', display: 'flex', flexDirection: 'column',
-      justifyContent: 'space-between', padding: '14px 10px', transition: 'width 0.25s ease', flexShrink: 0
-    }}>
-      <div>
-        <div onClick={handleNewChat} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', padding: '4px', marginBottom: '20px' }}>
-          <img src="/icon.png" alt="N" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-          {sidebarOpen && (
-            <img
-              src="/wordmark.png"
-              alt="NECO AI"
-              style={{ height: '56px', width: '150px', objectFit: 'cover', mixBlendMode: 'screen' }}
-            />
+    <>
+      {mobileOpen && (
+        <div
+          onClick={() => setMobileOpen(false)}
+          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 50 }}
+        />
+      )}
+
+      <aside className={`sidebar-panel ${!sidebarOpen ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px', marginBottom: '20px' }}>
+            <div onClick={() => { handleNewChat(); setMobileOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <img src="/icon.png" alt="N" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+              {(sidebarOpen || mobileOpen) && (
+                <img src="/wordmark.png" alt="NECO AI" style={{ height: '52px', width: '140px', objectFit: 'cover', mixBlendMode: 'screen' }} />
+              )}
+            </div>
+            {mobileOpen && (
+              <button onClick={() => setMobileOpen(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>✕</button>
+            )}
+          </div>
+
+          <button onClick={() => { handleNewChat(); setMobileOpen(false); }} style={{
+            width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px',
+            background: activeView === 'chat' && !currentChatId ? '#1e293b' : 'transparent',
+            border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '6px'
+          }}>
+            <span style={{
+              width: '24px', height: '24px', borderRadius: '50%', border: '2px solid #fff',
+              display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', flexShrink: 0
+            }}>+</span>
+            {(sidebarOpen || mobileOpen) && <span>Yeni Sohbet</span>}
+          </button>
+
+          <button onClick={() => { setActiveView('library'); setMobileOpen(false); }} style={{
+            width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px',
+            background: activeView === 'library' ? '#1e293b' : 'transparent',
+            border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '18px'
+          }}>
+            <span style={{ fontSize: '19px', width: '24px', textAlign: 'center', flexShrink: 0 }}>📚</span>
+            {(sidebarOpen || mobileOpen) && <span>Kitaplık</span>}
+          </button>
+
+          {(sidebarOpen || mobileOpen) ? (
+            <div style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 280px)' }}>
+              <div style={{ fontSize: '12px', color: '#94a3b8', padding: '0 10px 8px', fontWeight: '600' }}>Son Sohbetler</div>
+              {!sessionUser && (
+                <div onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ fontSize: '12px', color: '#38bdf8', padding: '6px 10px', cursor: 'pointer' }}>
+                  Sohbetleri saklamak için giriş yapın →
+                </div>
+              )}
+              {chats.map(chat => (
+                <div
+                  key={chat.id}
+                  onClick={() => selectChat(chat.id)}
+                  style={{
+                    position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    padding: '9px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '14px',
+                    backgroundColor: currentChatId === chat.id && activeView === 'chat' ? '#1e293b' : 'transparent',
+                    color: '#e2e8f0', marginBottom: '2px'
+                  }}
+                >
+                  {editingId === chat.id ? (
+                    <form onSubmit={(e) => submitRename(chat.id, e)} onClick={e => e.stopPropagation()} style={{ flex: 1, display: 'flex', gap: '4px' }}>
+                      <input
+                        autoFocus
+                        value={editTitle}
+                        onChange={e => setEditTitle(e.target.value)}
+                        onBlur={() => submitRename(chat.id)}
+                        style={{ width: '100%', backgroundColor: '#030712', color: '#fff', border: '1px solid #38bdf8', borderRadius: '4px', padding: '3px 6px', fontSize: '13px', outline: 'none' }}
+                      />
+                    </form>
+                  ) : (
+                    <>
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '175px' }}>{chat.title}</span>
+                      <button
+                        onClick={(e) => { e.stopPropagation(); setMenuOpenId(menuOpenId === chat.id ? null : chat.id); }}
+                        style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px' }}
+                      >•••</button>
+                    </>
+                  )}
+
+                  {menuOpenId === chat.id && (
+                    <div style={{ position: 'absolute', right: '10px', top: '34px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', zIndex: 70, padding: '4px', display: 'flex', flexDirection: 'column', minWidth: '130px' }}>
+                      <button onClick={(e) => startRename(chat, e)} style={{ background: 'none', border: 'none', color: '#38bdf8', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', textAlign: 'left' }}>✏️ İsim Düzenle</button>
+                      <button onClick={(e) => { handleDeleteChat(chat.id, e); setMenuOpenId(null); }} style={{ background: 'none', border: 'none', color: '#f87171', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', textAlign: 'left' }}>🗑️ Sil</button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '18px', letterSpacing: '2px', marginTop: '10px' }}>•••</div>
           )}
         </div>
 
-        <button onClick={handleNewChat} style={{
-          width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px',
-          background: activeView === 'chat' && !currentChatId ? '#1e293b' : 'transparent',
-          border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '6px'
-        }}>
-          <span style={{
-            width: '24px', height: '24px', borderRadius: '50%', border: '2px solid #fff',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', flexShrink: 0
-          }}>+</span>
-          {sidebarOpen && <span>Yeni Sohbet</span>}
-        </button>
-
-        <button onClick={() => setActiveView('library')} style={{
-          width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px',
-          background: activeView === 'library' ? '#1e293b' : 'transparent',
-          border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '18px'
-        }}>
-          <span style={{ fontSize: '19px', width: '24px', textAlign: 'center', flexShrink: 0 }}>📚</span>
-          {sidebarOpen && <span>Kitaplık</span>}
-        </button>
-
-        {sidebarOpen ? (
-          <div style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 280px)' }}>
-            <div style={{ fontSize: '12px', color: '#94a3b8', padding: '0 10px 8px', fontWeight: '600' }}>Son Sohbetler</div>
-            {!sessionUser && (
-              <div onClick={onOpenAuth} style={{ fontSize: '12px', color: '#38bdf8', padding: '6px 10px', cursor: 'pointer' }}>
-                Sohbetleri saklamak için giriş yapın →
+        <div style={{ borderTop: '1px solid #1e293b', paddingTop: '12px' }}>
+          <div onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '6px', borderRadius: '10px' }}>
+            <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', flexShrink: 0 }}>👤</div>
+            {(sidebarOpen || mobileOpen) && (
+              <div style={{ overflow: 'hidden' }}>
+                <div style={{ fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? displayName : 'Giriş Yap / Kayıt Ol'}</div>
+                <div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? sessionUser.email : 'Hesap oluşturmak için tıklayın'}</div>
               </div>
             )}
-            {chats.map(chat => (
-              <div
-                key={chat.id}
-                onClick={() => { setCurrentChatId(chat.id); setActiveView('chat'); }}
-                style={{
-                  position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '9px 10px', borderRadius: '8px', cursor: 'pointer', fontSize: '14px',
-                  backgroundColor: currentChatId === chat.id && activeView === 'chat' ? '#1e293b' : 'transparent',
-                  color: '#e2e8f0', marginBottom: '2px'
-                }}
-              >
-                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '175px' }}>{chat.title}</span>
-                <button onClick={(e) => { e.stopPropagation(); setMenuOpenId(menuOpenId === chat.id ? null : chat.id); }} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontWeight: 'bold', fontSize: '14px' }}>•••</button>
-                {menuOpenId === chat.id && (
-                  <div style={{ position: 'absolute', right: '10px', top: '34px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', zIndex: 50, padding: '4px' }}>
-                    <button onClick={(e) => { handleDeleteChat(chat.id, e); setMenuOpenId(null); }} style={{ background: 'none', border: 'none', color: '#f87171', padding: '6px 12px', cursor: 'pointer', fontSize: '12px' }}>🗑️ Sil</button>
-                  </div>
-                )}
-              </div>
-            ))}
           </div>
-        ) : (
-          <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '18px', letterSpacing: '2px', marginTop: '10px' }}>•••</div>
-        )}
-      </div>
-
-      <div style={{ borderTop: '1px solid #1e293b', paddingTop: '12px' }}>
-        <div onClick={onOpenAuth} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '6px', borderRadius: '10px' }}>
-          <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', flexShrink: 0 }}>👤</div>
-          {sidebarOpen && (
-            <div style={{ overflow: 'hidden' }}>
-              <div style={{ fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? displayName : 'Giriş Yap / Kayıt Ol'}</div>
-              <div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? sessionUser.email : 'Hesap oluşturmak için tıklayın'}</div>
+          {!mobileOpen && (
+            <div style={{ display: 'flex', justifyContent: sidebarOpen ? 'space-between' : 'center', alignItems: 'center', marginTop: '10px', padding: '0 6px' }}>
+              {sidebarOpen && <button onClick={onOpenAuth} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>}
+              <button onClick={() => setSidebarOpen(!sidebarOpen)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>{sidebarOpen ? '❮' : '❯'}</button>
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', justifyContent: sidebarOpen ? 'space-between' : 'center', alignItems: 'center', marginTop: '10px', padding: '0 6px' }}>
-          {sidebarOpen && <button onClick={onOpenAuth} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>}
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>{sidebarOpen ? '❮' : '❯'}</button>
-        </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

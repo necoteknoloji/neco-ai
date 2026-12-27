@@ -2,16 +2,17 @@
 import { useRef, useEffect } from 'react';
 
 const ThinkingOrb = () => (
-  <div className="neco-ai-loader">
-    <div className="blob-top-left" />
-    <div className="blob-bottom-left" />
-    <div className="blob-bottom-right" />
-    <div className="silk-orb-core" />
-    <div className="glass-ring" />
-    <svg className="logo-n-svg" viewBox="0 0 100 100" fill="none">
-      <path d="M20 84V26C20 17 31 14 37 22L63 78C69 86 80 83 80 74V16" stroke="#FFFFFF" strokeWidth="15.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  </div>
+  <img
+    src="/loader.gif"
+    alt="NECO AI Düşünüyor"
+    style={{
+      width: '56px',
+      height: '56px',
+      borderRadius: '50%',
+      objectFit: 'cover',
+      mixBlendMode: 'screen'
+    }}
+  />
 );
 
 const TurkishFlag = () => (
@@ -103,7 +104,6 @@ export default function ChatArea({
                 )}
               </div>
             ))}
-            {/* Sadece serbest küre, etrafında kutu/çerçeve yok */}
             {loading && (
               <div style={{ marginTop: '6px', paddingLeft: '4px' }}>
                 <ThinkingOrb />

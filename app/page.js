@@ -11,6 +11,7 @@ const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supa
 
 export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [activeView, setActiveView] = useState('chat');
   const [chats, setChats] = useState([]);
   const [currentChatId, setCurrentChatId] = useState(null);
@@ -52,6 +53,11 @@ export default function Home() {
     setChats(prev => prev.filter(c => c.id !== id));
     if (currentChatId === id) setCurrentChatId(null);
     if (supabase && sessionUser) try { await supabase.from('chats').delete().eq('id', id); } catch {}
+  };
+
+  const handleRenameChat = async (id, newTitle) => {
+    setChats(prev => prev.map(c => c.id === id ? { ...c, title: newTitle } : c));
+    if (supabase && sessionUser) try { await supabase.from('chats').update({ title: newTitle }).eq('id', id); } catch {}
   };
 
   const handleFileChange = (e) => {
@@ -130,8 +136,8 @@ export default function Home() {
 
   return (
     <div style={{ display: 'flex', height: '100vh', width: '100vw', backgroundColor: '#030712', color: '#fff' }}>
-      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
-      <ChatArea activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode} />
+      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
+      <ChatArea setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode} />
       {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} onClose={() => setShowAuthModal(false)} />}
     </div>
   );

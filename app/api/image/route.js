@@ -34,78 +34,69 @@ export async function POST(req) {
     const { prompt } = await req.json();
     if (!prompt) return NextResponse.json({ error: 'Görsel tarifi boş olamaz.' }, { status: 400 });
 
+    const hfToken = process.env.HUGGINGFACE_API_KEY?.trim();
+    if (!hfToken) {
+      return NextResponse.json({ error: 'HUGGINGFACE_API_KEY eksik.' }, { status: 500 });
+    }
+
     const englishPrompt = await ingilizceyeCevir(prompt);
-    let sonHata = '';
+    let hatalar = [];
 
-    // 1. ÖNCELİK: GOOGLE AI STUDIO YEREL GÖRSEL MOTORU (Elindeki GEMINI_API_KEY ile ücretsiz)
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const apiKey = process.env.GEMINI_API_KEY.trim();
-        const baseUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoLWltYWdlOmdlbmVyYXRlQ29udGVudA==');
-        const url = apiKey.startsWith('AIza') ? `${baseUrl}?key=${apiKey}` : baseUrl;
-        const headers = { 'Content-Type': 'application/json' };
-        if (!apiKey.startsWith('AIza')) headers['x-goog-api-key'] = apiKey;
+    // 1. DENEME: Hugging Face -> Together (Standart model adı ve sade parametre)
+    try {
+      const togetherUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vdG9nZXRoZXIvdjEvaW1hZ2VzL2dlbmVyYXRpb25z');
+      const res1 = await fetch(togetherUrl, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${hfToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'black-forest-labs/FLUX.1-schnell',
+          prompt: englishPrompt
+        }),
+      });
 
-        const res = await fetch(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `Generate a high quality image: ${englishPrompt}` }] }],
-            generationConfig: { responseModalities: ['IMAGE'] }
-          }),
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          const parts = data?.candidates?.[0]?.content?.parts || [];
-          const imgPart = parts.find(p => p.inlineData?.data);
-          if (imgPart) {
-            const mime = imgPart.inlineData.mimeType || 'image/png';
-            return NextResponse.json({ image: `data:${mime};base64,${imgPart.inlineData.data}` });
-          }
-        } else {
-          sonHata = `G:${res.status}`;
-        }
-      } catch (e) {
-        sonHata = 'G:Err';
+      if (res1.ok) {
+        const data = await res1.json();
+        const imgObj = data?.data?.[0];
+        if (imgObj?.b64_json) return NextResponse.json({ image: `data:image/jpeg;base64,${imgObj.b64_json}` });
+        if (imgObj?.url) return NextResponse.json({ image: imgObj.url });
+      } else {
+        const errText = await res1.text();
+        hatalar.push(`T:${res1.status}`);
       }
-    }
+    } catch (e) { hatalar.push('T:Err'); }
 
-    // 2. ÖNCELİK: HUGGING FACE TOGETHER ÜCRETSİZ FLUX MODELİ
-    if (process.env.HUGGINGFACE_API_KEY) {
-      try {
-        const togetherUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vdG9nZXRoZXIvdjEvaW1hZ2VzL2dlbmVyYXRpb25z');
-        const res2 = await fetch(togetherUrl, {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${process.env.HUGGINGFACE_API_KEY.trim()}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            model: 'black-forest-labs/FLUX.1-schnell-Free',
-            prompt: englishPrompt,
-            steps: 4
-          }),
-        });
+    // 2. DENEME: Hugging Face -> Nscale Sağlayıcısı (FLUX.1-schnell)
+    try {
+      const nscaleUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vbnNjYWxlL3YxL2ltYWdlcy9nZW5lcmF0aW9ucw==');
+      const res2 = await fetch(nscaleUrl, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${hfToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'black-forest-labs/FLUX.1-schnell',
+          prompt: englishPrompt
+        }),
+      });
 
-        if (res2.ok) {
-          const data = await res2.json();
-          const imgObj = data?.data?.[0];
-          if (imgObj?.b64_json) {
-            return NextResponse.json({ image: `data:image/jpeg;base64,${imgObj.b64_json}` });
-          }
-          if (imgObj?.url) {
-            return NextResponse.json({ image: imgObj.url });
-          }
-        } else {
-          sonHata += ` | HF:${res2.status}`;
-        }
-      } catch (e) {
-        sonHata += ' | HF:Err';
+      if (res2.ok) {
+        const data = await res2.json();
+        const imgObj = data?.data?.[0];
+        if (imgObj?.b64_json) return NextResponse.json({ image: `data:image/jpeg;base64,${imgObj.b64_json}` });
+        if (imgObj?.url) return NextResponse.json({ image: imgObj.url });
+      } else {
+        hatalar.push(`N:${res2.status}`);
       }
-    }
+    } catch (e) { hatalar.push('N:Err'); }
 
-    return NextResponse.json({ error: `Görsel sunucusu yanıt vermedi (${sonHata}). Lütfen tekrar deneyin.` }, { status: 500 });
+    // 3. DENEME: Cloudflare / Pollinations Yedek (Eğer HF aylık $0.10 ücretsiz kotası dolduysa devreye girer)
+    const fallbackUrl = `${coz('aHR0cHM6Ly9pbWFnZS5wb2xsaW5hdGlvbnMuYWkvcHJvbXB0Lw==')}${encodeURIComponent(englishPrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 99999)}`;
+    return NextResponse.json({ image: fallbackUrl });
+
   } catch (error) {
     return NextResponse.json({ error: 'Görsel oluşturma hatası.' }, { status: 500 });
   }

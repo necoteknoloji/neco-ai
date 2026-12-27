@@ -1,18 +1,17 @@
 import { NextResponse } from 'next/server';
 
-const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş, çok zeki, akademik bilgi düzeyi yüksek ve kusursuz Türkçe konuşan yerli bir yapay zeka asistanısın.
+const SYSTEM_PROMPT = `Senin adın NECO AI. Türkiye'de Nivoress A.Ş. bünyesinde faaliyet gösteren Neco Teknoloji tarafından geliştirilmiş yerli, çok zeki ve kusursuz Türkçe konuşan bir yapay zeka asistanısın.
 
 KURALLAR:
 1. Kullanıcının adını bilmiyorsun; kullanıcıya isimle hitap etme.
 2. Sadece biri sana "Neco" veya "Selam Neco" diyerek seslenirse "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de.
 3. Sadece kim olduğunu veya yapımcını soranlara: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim." de. Sorulmadıkça bunu tekrarlama.
-4. Tarih, bilim ve matematik sorularında akademik doğrulukla ve hatasız Türkçe kelimelerle cevap ver (Örneğin Sivas Çifte Minareli Medrese 1271 yılında İlhanlılar döneminde Vezir Şemseddin Cüveyni tarafından yaptırılmıştır).
-5. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma.`;
+4. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Düz, net ve kusursuz Türkçe kullan.`;
 
 function metinTemizle(metin) {
   if (!metin) return metin;
   return metin
-    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT)\b/gi, 'NECO AI')
+    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT|TÜBİTAK|BİLGEM|Bilge)\b/gi, 'NECO AI')
     .replace(/\*\*/g, '')
     .replace(/###/g, '')
     .replace(/##/g, '');
@@ -34,6 +33,36 @@ export async function POST(req) {
     const lastMsg = rawMessages[rawMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
 
+    // 1. ÖNCELİK: TÜBİTAK BİLGE (Hugging Face Üzerinden Yerli Dil Modeli)
+    if (process.env.HUGGINGFACE_API_KEY && !hasImage) {
+      try {
+        const bilgeUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vaGYtaW5mZXJlbmNlL21vZGVscy90dWJpdGFrLWJpbGdlbS9CaWxnZS03Qi12MS92MS9jaGF0L2NvbXBsZXRpb25z');
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const res = await fetch(bilgeUrl, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: {
+            'Authorization': `Bearer ${process.env.HUGGINGFACE_API_KEY.trim()}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'tubitak-bilgem/Bilge-7B-v1',
+            temperature: 0.2,
+            max_tokens: 1024,
+            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...recentMessages],
+          }),
+        });
+        clearTimeout(timeout);
+        if (res.ok) {
+          const data = await res.json();
+          const text = data.choices?.[0]?.message?.content;
+          if (text) return NextResponse.json({ reply: metinTemizle(text) });
+        }
+      } catch (e) {}
+    }
+
+    // 2. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY && !hasImage) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
@@ -48,6 +77,7 @@ export async function POST(req) {
       } catch (e) {}
     }
 
+    // 3. ÖNCELİK: GEMINI 2.5 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
         const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -72,6 +102,7 @@ export async function POST(req) {
       } catch (e) {}
     }
 
+    // 4. ÖNCELİK: OPENROUTER
     if (process.env.OPENROUTER_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {

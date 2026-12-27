@@ -7,16 +7,6 @@ export default function AuthModal({ supabase, sessionUser, displayName, onClose 
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleGoogleLogin = async () => {
-    if (!supabase) return;
-    setError('');
-    const { error: err } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: typeof window !== 'undefined' ? window.location.origin : '' }
-    });
-    if (err) setError(err.message);
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!supabase) return;
@@ -64,18 +54,9 @@ export default function AuthModal({ supabase, sessionUser, displayName, onClose 
           </div>
         ) : (
           <div>
-            <h2 style={{ margin: '0 0 14px', fontSize: '19px' }}>{isSignUp ? 'NECO AI Hesabı Oluştur' : 'NECO AI Giriş Yap'}</h2>
+            <h2 style={{ margin: '0 0 16px', fontSize: '19px' }}>{isSignUp ? 'NECO AI Hesabı Oluştur' : 'NECO AI Giriş Yap'}</h2>
             {error && <div style={{ backgroundColor: '#7f1d1d', color: '#fecaca', padding: '8px', borderRadius: '8px', fontSize: '12px', marginBottom: '12px' }}>{error}</div>}
-            
-            <button type="button" onClick={handleGoogleLogin} style={{
-              width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid #475569',
-              backgroundColor: '#ffffff', color: '#0f172a', fontWeight: 'bold', cursor: 'pointer',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', marginBottom: '14px'
-            }}>
-              <span>G</span> <span>Google ile Devam Et</span>
-            </button>
-
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {isSignUp && (
                 <input required placeholder="Adınız ve Soyadınız" value={form.fullName} onChange={e => setForm({ ...form, fullName: e.target.value })} style={{ padding: '11px', borderRadius: '8px', border: '1px solid #334155', backgroundColor: '#030712', color: '#fff' }} />
               )}
@@ -97,3 +78,4 @@ export default function AuthModal({ supabase, sessionUser, displayName, onClose 
     </div>
   );
 }
+

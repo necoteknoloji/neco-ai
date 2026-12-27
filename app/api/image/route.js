@@ -34,69 +34,75 @@ export async function POST(req) {
     const { prompt } = await req.json();
     if (!prompt) return NextResponse.json({ error: 'Görsel tarifi boş olamaz.' }, { status: 400 });
 
-    const hfToken = process.env.HUGGINGFACE_API_KEY?.trim();
-    if (!hfToken) {
-      return NextResponse.json({ error: 'HUGGINGFACE_API_KEY anahtarı eksik.' }, { status: 500 });
-    }
-
     const englishPrompt = await ingilizceyeCevir(prompt);
     let sonHata = '';
 
-    // 1. YÖNTEM: Hugging Face Together Sağlayıcısı (FLUX.1-schnell - JSON Base64 döner)
-    try {
-      const togetherUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vdG9nZXRoZXIvdjEvaW1hZ2VzL2dlbmVyYXRpb25z');
-      const res1 = await fetch(togetherUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${hfToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'black-forest-labs/FLUX.1-schnell',
-          prompt: englishPrompt,
-          width: 1024,
-          height: 1024,
-          steps: 4,
-          response_format: 'b64_json'
-        }),
-      });
+    // 1. ÖNCELİK: GOOGLE AI STUDIO YEREL GÖRSEL MOTORU (Elindeki GEMINI_API_KEY ile ücretsiz)
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const apiKey = process.env.GEMINI_API_KEY.trim();
+        const baseUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoLWltYWdlOmdlbmVyYXRlQ29udGVudA==');
+        const url = apiKey.startsWith('AIza') ? `${baseUrl}?key=${apiKey}` : baseUrl;
+        const headers = { 'Content-Type': 'application/json' };
+        if (!apiKey.startsWith('AIza')) headers['x-goog-api-key'] = apiKey;
 
-      if (res1.ok) {
-        const data = await res1.json();
-        const b64 = data?.data?.[0]?.b64_json;
-        if (b64) {
-          return NextResponse.json({ image: `data:image/jpeg;base64,${b64}` });
+        const res = await fetch(url, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: `Generate a high quality image: ${englishPrompt}` }] }],
+            generationConfig: { responseModalities: ['IMAGE'] }
+          }),
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const parts = data?.candidates?.[0]?.content?.parts || [];
+          const imgPart = parts.find(p => p.inlineData?.data);
+          if (imgPart) {
+            const mime = imgPart.inlineData.mimeType || 'image/png';
+            return NextResponse.json({ image: `data:${mime};base64,${imgPart.inlineData.data}` });
+          }
+        } else {
+          sonHata = `G:${res.status}`;
         }
-      } else {
-        sonHata = `T:${res1.status}`;
+      } catch (e) {
+        sonHata = 'G:Err';
       }
-    } catch (e) {
-      sonHata = 'T:Err';
     }
 
-    // 2. YÖNTEM: Hugging Face Fal-AI Sağlayıcısı (FLUX.1-schnell)
-    try {
-      const falUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vZmFsLWFpL2ZhbC1haS9mbHV4L3NjaG5lbGw=');
-      const res2 = await fetch(falUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${hfToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ prompt: englishPrompt }),
-      });
+    // 2. ÖNCELİK: HUGGING FACE TOGETHER ÜCRETSİZ FLUX MODELİ
+    if (process.env.HUGGINGFACE_API_KEY) {
+      try {
+        const togetherUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vdG9nZXRoZXIvdjEvaW1hZ2VzL2dlbmVyYXRpb25z');
+        const res2 = await fetch(togetherUrl, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.HUGGINGFACE_API_KEY.trim()}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'black-forest-labs/FLUX.1-schnell-Free',
+            prompt: englishPrompt,
+            steps: 4
+          }),
+        });
 
-      if (res2.ok) {
-        const data = await res2.json();
-        const imgUrl = data?.images?.[0]?.url;
-        if (imgUrl) {
-          return NextResponse.json({ image: imgUrl });
+        if (res2.ok) {
+          const data = await res2.json();
+          const imgObj = data?.data?.[0];
+          if (imgObj?.b64_json) {
+            return NextResponse.json({ image: `data:image/jpeg;base64,${imgObj.b64_json}` });
+          }
+          if (imgObj?.url) {
+            return NextResponse.json({ image: imgObj.url });
+          }
+        } else {
+          sonHata += ` | HF:${res2.status}`;
         }
-      } else {
-        sonHata += ` | F:${res2.status}`;
+      } catch (e) {
+        sonHata += ' | HF:Err';
       }
-    } catch (e) {
-      sonHata += ' | F:Err';
     }
 
     return NextResponse.json({ error: `Görsel sunucusu yanıt vermedi (${sonHata}). Lütfen tekrar deneyin.` }, { status: 500 });

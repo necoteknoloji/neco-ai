@@ -12,8 +12,8 @@ body {
 
 .neco-ai-loader {
   position: relative;
-  width: 48px;
-  height: 48px;
+  width: 50px;
+  height: 50px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -22,93 +22,87 @@ body {
 
 .blob-top-left {
   position: absolute;
-  width: 96%;
-  height: 96%;
-  background: radial-gradient(circle at 25% 20%, #38bdf8 0%, #2563eb 45%, transparent 72%);
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 25% 20%, #38bdf8 0%, #2563eb 50%, transparent 75%);
   border-radius: 62% 38% 52% 48% / 58% 42% 58% 42%;
   filter: blur(4px);
   opacity: 0.95;
-  animation: spinAndBreathe1 2s ease-in-out infinite;
+  animation: smoothSpin1 2.4s linear infinite;
 }
 
 .blob-bottom-left {
   position: absolute;
-  width: 98%;
-  height: 98%;
-  background: radial-gradient(circle at 20% 72%, #8b5cf6 0%, #6d28d9 45%, transparent 70%);
+  width: 102%;
+  height: 102%;
+  background: radial-gradient(circle at 20% 72%, #8b5cf6 0%, #6d28d9 50%, transparent 75%);
   border-radius: 45% 55% 60% 40% / 50% 60% 40% 50%;
   filter: blur(5px);
   opacity: 0.9;
-  animation: spinAndBreathe2 2.3s ease-in-out infinite;
+  animation: smoothSpin2 3s linear infinite;
 }
 
 .blob-bottom-right {
   position: absolute;
-  width: 96%;
-  height: 96%;
-  background: radial-gradient(circle at 75% 80%, #2dd4bf 0%, #c084fc 45%, transparent 70%);
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 75% 80%, #2dd4bf 0%, #c084fc 50%, transparent 75%);
   border-radius: 52% 48% 42% 58% / 44% 56% 44% 56%;
   filter: blur(5px);
   opacity: 0.9;
-  animation: spinAndBreathe1 2.1s ease-in-out infinite reverse;
+  animation: smoothSpin1 2.7s linear infinite reverse;
 }
 
 .silk-orb-core {
   position: absolute;
-  width: 86%;
-  height: 86%;
+  width: 84%;
+  height: 84%;
   border-radius: 50%;
   background: 
-    radial-gradient(circle at 72% 32%, rgba(45, 212, 191, 0.95) 0%, transparent 42%),
-    radial-gradient(circle at 28% 28%, rgba(59, 130, 246, 0.95) 0%, transparent 48%),
+    radial-gradient(circle at 72% 32%, rgba(45, 212, 191, 0.95) 0%, transparent 45%),
+    radial-gradient(circle at 28% 28%, rgba(59, 130, 246, 0.95) 0%, transparent 50%),
     radial-gradient(circle at 30% 72%, rgba(124, 58, 237, 0.95) 0%, transparent 50%),
     radial-gradient(circle at 68% 72%, rgba(217, 70, 239, 0.85) 0%, transparent 45%),
     radial-gradient(circle at 50% 52%, #090d16 18%, #1e1b4b 65%, #0f172a 100%);
-  box-shadow: inset 0 0 18px rgba(56, 189, 248, 0.5);
-  animation: coreSpinPulse 1.8s ease-in-out infinite;
+  animation: smoothPulse 2s ease-in-out infinite;
   z-index: 1;
 }
 
 .glass-ring {
   position: absolute;
-  width: 83%;
-  height: 83%;
+  width: 82%;
+  height: 82%;
   border-radius: 50%;
   border: 1.8px solid rgba(255, 255, 255, 0.85);
   box-shadow: 
-    -4px -4px 10px -2px rgba(255, 255, 255, 0.7),
-    4px 4px 10px -2px rgba(103, 232, 249, 0.65),
-    inset 0 0 10px rgba(255, 255, 255, 0.25);
+    -3px -3px 10px -2px rgba(255, 255, 255, 0.75),
+    3px 3px 10px -2px rgba(103, 232, 249, 0.65);
   z-index: 2;
 }
 
 .logo-n-svg {
   position: relative;
   z-index: 3;
-  width: 48%;
-  height: 48%;
-  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.75));
+  width: 46%;
+  height: 46%;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8));
 }
 
-@keyframes spinAndBreathe1 {
-  0% { transform: rotate(0deg) scale(0.96); }
-  50% { transform: rotate(180deg) scale(1.06); }
-  100% { transform: rotate(360deg) scale(0.96); }
+@keyframes smoothSpin1 {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
-@keyframes spinAndBreathe2 {
-  0% { transform: rotate(360deg) scale(1.05); }
-  50% { transform: rotate(180deg) scale(0.95); }
-  100% { transform: rotate(0deg) scale(1.05); }
+@keyframes smoothSpin2 {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
 }
 
-@keyframes coreSpinPulse {
-  0% { transform: rotate(0deg) scale(0.98); }
-  50% { transform: rotate(180deg) scale(1.03); }
-  100% { transform: rotate(360deg) scale(0.98); }
+@keyframes smoothPulse {
+  0%, 100% { transform: scale(0.96); }
+  50% { transform: scale(1.04); }
 }
 
-/* Mobil ve Masaüstü Uyumlu Kenar Çubuğu */
 .sidebar-panel {
   width: 255px;
   background-color: #050a18;
@@ -149,3 +143,4 @@ body {
     transform: translateX(0);
   }
 }
+

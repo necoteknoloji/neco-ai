@@ -11,7 +11,6 @@ function metinTemizle(metin) {
     .replace(/##/g, '');
 }
 
-// Hızlı ve kısa özetli canlı web araması (Tavily)
 async function webAramasiYap(sorgu) {
   const tavilyKey = process.env.TAVILY_API_KEY?.trim();
   if (!tavilyKey || !sorgu) return '';
@@ -46,10 +45,15 @@ export async function POST(req) {
   try {
     const body = await req.json();
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
-    const recentMessages = rawMessages.slice(-12);
+    const recentMessages = rawMessages.slice(-10);
     const lastMsg = recentMessages[recentMessages.length - 1];
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
-    const userQuestion = lastMsg?.text || lastMsg?.content || '';
+    const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
+
+    // Sadece "Neco" veya "Selam Neco" denilirse yapay zekayı yormadan anında yanıt ver
+    if (!hasImage && /^(neco|selam neco|merhaba neco|slm neco)[!?. ]*$/i.test(userQuestion)) {
+      return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
+    }
 
     const bugun = new Date().toLocaleDateString('tr-TR', {
       timeZone: 'Europe/Istanbul',
@@ -57,7 +61,7 @@ export async function POST(req) {
     });
 
     let webBilgisi = '';
-    const selamMi = /^(selam|merhaba|slm|mrb|neco|selam neco|merhaba neco|nasılsın|kimsin|sen kimsin)[!?. ]*$/i.test(userQuestion.trim());
+    const selamMi = /^(selam|merhaba|slm|mrb|nasılsın|kimsin|sen kimsin)[!?. ]*$/i.test(userQuestion);
     
     if (!hasImage && !selamMi && userQuestion.length > 3) {
       webBilgisi = await webAramasiYap(userQuestion);
@@ -67,14 +71,14 @@ export async function POST(req) {
 Bugünün tarihi: ${bugun}.
 
 KURALLAR:
-1. SOHBET BAĞLAMI: Kullanıcının gönderdiği her mesajı önceki mesajlarla bağlantılı olarak değerlendir, konuyu dağıtma.
-2. KİMLİK: Kullanıcının adını bilmiyorsun; kullanıcıya isimle hitap etme. Biri sana "Neco" veya "Selam Neco" derse SADECE "Efendim, buyurun! Size nasıl yardımcı olabilirim?" de. Kim olduğunu soranlara: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim." de.
-3. İNTERNET BİLGİSİ: Aşağıda [GÜNCEL İNTERNET SONUÇLARI] varsa bu verileri kullanarak hızlı ve net cevap ver.
-4. BİÇİM: Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Düz, akıcı Türkçe kullan.
+1. Kullanıcının adını bilmiyorsun; kullanıcıya isimle hitap etme.
+2. Kullanıcının sorduğu soruyu önceki sohbet mesajlarıyla bağlantılı olarak değerlendir ve doğrudan sorunun cevabını ver.
+3. Sadece kim olduğunu veya yapımcını soranlara: "Ben NECO AI. Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Necmeddin Ethem Erdoğan tarafından geliştirildim." de. Sorulmadıkça bunu tekrarlama.
+4. Aşağıda [İNTERNET ARAMA SONUÇLARI] varsa mutlaka bu güncel bilgilere dayanarak cevap ver.
+5. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma. Düz, net ve akıcı Türkçe kullan.
 
-${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
+${webBilgisi ? `[İNTERNET ARAMA SONUÇLARI]:\n${webBilgisi}` : ''}`;
 
-    // Geçmiş mesajları hazırla (eski mesajlardaki ağır görsel verilerini ayıkla)
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
       if (m.attachment && !m.attachment.type?.startsWith('image/')) {
@@ -83,7 +87,7 @@ ${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
       return { role: m.role === 'ai' ? 'assistant' : 'user', content };
     });
 
-    // 1. ÖNCELİK: GROQ (Işık hızında metin ve görsel inceleme)
+    // 1. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
       try {
         const groqUrl = coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM=');
@@ -95,7 +99,7 @@ ${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
             {
               role: 'user',
               content: [
-                { type: 'text', text: userQuestion || 'Bu görseli detaylıca incele ve Türkçe açıkla.' },
+                { type: 'text', text: userQuestion || 'Bu görselde ne var, detaylıca açıkla.' },
                 { type: 'image_url', image_url: { url: lastMsg.attachment.content } }
               ]
             }
@@ -109,7 +113,7 @@ ${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: hasImage ? 'meta-llama/llama-4-maverick-17b-128e-instruct' : 'llama-3.3-70b-versatile',
+            model: hasImage ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile',
             temperature: 0.2,
             max_tokens: 1024,
             messages: groqMessages,
@@ -123,7 +127,7 @@ ${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GEMINI 2.5 FLASH (Düşünme süresi sıfırlandı + Görsel okuma)
+    // 2. ÖNCELİK: GEMINI 2.5 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
         const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -132,33 +136,27 @@ ${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
         const headers = { 'Content-Type': 'application/json' };
         if (!apiKey.startsWith('AIza')) headers['x-goog-api-key'] = apiKey;
 
-        const geminiContents = recentMessages.map((m, idx) => {
-          const isLast = idx === recentMessages.length - 1;
-          const parts = [{ text: m.text || m.content || 'Bu görseli incele.' }];
-          if (isLast && m.attachment && m.attachment.type?.startsWith('image/')) {
-            parts.push({
-              inline_data: {
-                mime_type: m.attachment.type,
-                data: m.attachment.content.split(',')[1]
-              }
-            });
-          } else if (m.attachment && !m.attachment.type?.startsWith('image/')) {
-            parts[0].text += `\n\n[Dosya (${m.attachment.name}):]\n${m.attachment.content}`;
-          }
-          return { role: m.role === 'ai' ? 'model' : 'user', parts };
-        });
+        const parts = [{ text: userQuestion || 'Bu görseli incele.' }];
+        if (hasImage) {
+          parts.push({
+            inline_data: {
+              mime_type: lastMsg.attachment.type,
+              data: lastMsg.attachment.content.split(',')[1]
+            }
+          });
+        }
+
+        const contents = hasImage
+          ? [{ role: 'user', parts }]
+          : formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
 
         const res = await fetch(url, {
           method: 'POST',
           headers,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: geminiContents,
-            generationConfig: {
-              temperature: 0.2,
-              maxOutputTokens: 1024,
-              thinkingConfig: { thinkingBudget: 0 }
-            }
+            contents,
+            generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
           }),
         });
 
@@ -169,19 +167,30 @@ ${webBilgisi ? `[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER YEDEK
-    if (process.env.OPENROUTER_API_KEY && !hasImage) {
+    // 3. ÖNCELİK: OPENROUTER (Görsel varsa VL modeli, yoksa hızlı metin modeli)
+    if (process.env.OPENROUTER_API_KEY) {
       try {
-        const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
+        const orUrl = coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z');
+        const orMessages = hasImage
+          ? [{
+              role: 'user',
+              content: [
+                { type: 'text', text: `${SYSTEM_PROMPT}\n\nSoru: ${userQuestion || 'Bu görselde ne görüyorsun, Türkçe açıkla.'}` },
+                { type: 'image_url', image_url: { url: lastMsg.attachment.content } }
+              ]
+            }]
+          : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory];
+
+        const res = await fetch(orUrl, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
-            model: 'openrouter/free',
+            model: hasImage ? 'qwen/qwen2.5-vl-72b-instruct:free' : 'openrouter/free',
             temperature: 0.2,
-            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
+            messages: orMessages,
           }),
         });
 

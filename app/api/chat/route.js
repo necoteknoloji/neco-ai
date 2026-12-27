@@ -50,12 +50,22 @@ export async function POST(req) {
     const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
-    // Sadece "Neco" veya "Selam Neco" denilirse anında yanıt ver
+    // 1. Sadece "Neco" veya "Selam Neco" denilirse anında yanıt ver
     if (!hasImage && /^(neco|selam neco|merhaba neco|slm neco)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
     }
 
-    // Kullanıcının gerçekten kimlik/yapımcı sorup sormadığını kontrol et
+    // 2. "eee", "aaa", "???" gibi anlamsız veya tek harfli mesajlarda saçmalamayı önle
+    const anlamsizMi = !hasImage && (
+      userQuestion.length < 2 ||
+      /^(.)\1+[!?. ]*$/i.test(userQuestion) ||
+      /^[!?.,:;+-/*]+$/.test(userQuestion)
+    );
+    if (anlamsizMi) {
+      return NextResponse.json({ reply: "Buyurun, sizi dinliyorum. Size nasıl yardımcı olabilirim?" });
+    }
+
+    // 3. Kullanıcının gerçekten kimlik/yapımcı sorup sormadığını kontrol et
     const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
 
     const bugun = new Date().toLocaleDateString('tr-TR', {
@@ -70,15 +80,10 @@ export async function POST(req) {
       webBilgisi = await webAramasiYap(userQuestion);
     }
 
-    // Sadece kimlik sorulursa o bilgiyi talimata ekle, normal sorularda hiç bahsetme!
-    const kimlikTalimati = kimlikSorusuMu
-      ? `Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`
-      : `Kendini ASLA tanıtma. Adından, Nivoress'ten, Neco Teknoloji'den veya kurucundan kesinlikle bahsetme. Doğrudan sorulan soruya odaklan ve cevabı ver.`;
-
-    const SYSTEM_PROMPT = `Sen zeki, doğal ve akıcı Türkçe konuşan bir yapay zeka asistanısın. Bugünün tarihi: ${bugun}.
-${kimlikTalimati}
-Önceki sohbet mesajlarıyla bağlantıyı koru. Yazılarında ASLA yıldız (*), kare (#) veya tablo çizgisi (|) kullanma.
-${webBilgisi ? `\n[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
+    // Normal sorularda şirket/kurucu adı hiç geçmez; sadece kimlik sorulursa eklenir
+    const SYSTEM_PROMPT = kimlikSorusuMu
+      ? `Sen NECO AI'sın. Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`
+      : `Sen yardımcı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}. Önceki sohbet mesajlarıyla bağlantıyı koru ve doğrudan sorulan soruya net, düz metin (yıldız veya kare işareti kullanmadan) cevap ver.${webBilgisi ? `\n\n[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -196,3 +201,4 @@ ${webBilgisi ? `\n[GÜNCEL İNTERNET SONUÇLARI]:\n${webBilgisi}` : ''}`;
     return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
   }
 }
+

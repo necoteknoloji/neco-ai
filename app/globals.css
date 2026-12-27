@@ -10,7 +10,6 @@ body {
   overflow: hidden;
 }
 
-/* Küçük Dönen Küre (Sadece cevap yazılırken) */
 .neco-ai-loader {
   position: relative;
   width: 54px;
@@ -19,20 +18,6 @@ body {
   justify-content: center;
   align-items: center;
   overflow: visible;
-}
-
-}
-
-/* Büyük Açılış Küresi (Ana ekranda ortada duran) */
-.neco-ai-hero-orb {
-  position: relative;
-  width: 115px;
-  height: 115px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin: 0 auto 16px auto;
-  overflow: hidden;
 }
 
 .blob-top-left {
@@ -82,13 +67,6 @@ body {
   box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.5);
   animation: coreSpinPulse 1.8s ease-in-out infinite;
   z-index: 1;
-}
-
-.neco-ai-hero-orb .blob-top-left,
-.neco-ai-hero-orb .blob-bottom-left,
-.neco-ai-hero-orb .blob-bottom-right,
-.neco-ai-hero-orb .silk-orb-core {
-  animation-duration: 7s;
 }
 
 .glass-ring {

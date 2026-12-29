@@ -21,7 +21,7 @@ const TurkishFlag = () => (
 
 export default function ChatArea({
   setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
-  input, setInput, attachment, setAttachment, handleFileChange, handleSend, setImageMode
+  input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, setImageMode
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
   const fileInputRef = useRef(null);
@@ -36,6 +36,8 @@ export default function ChatArea({
     setCopiedMsgIdx(idx);
     setTimeout(() => setCopiedMsgIdx(null), 2000);
   };
+
+  const msgs = currentChat?.messages || [];
 
   return (
     <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', background: 'radial-gradient(circle at top, #0a1428 0%, #030712 60%)', minWidth: 0, height: '100%' }}>
@@ -80,8 +82,8 @@ export default function ChatArea({
           </div>
         ) : (
           <div style={{ maxWidth: '860px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            {(currentChat.messages || []).map((m, i) => (
-              <MessageView key={i} m={m} index={i} copiedMsgIdx={copiedMsgIdx} onCopyMessage={handleCopyMessage} />
+            {msgs.map((m, i) => (
+              <MessageView key={i} m={m} index={i} isLast={i === msgs.length - 1} loading={loading} copiedMsgIdx={copiedMsgIdx} onCopyMessage={handleCopyMessage} onRegenerate={handleRegenerate} />
             ))}
             {loading && <div style={{ marginTop: '4px', paddingLeft: '4px' }}><ThinkingOrb statusText={loadingText} /></div>}
             <div ref={messagesEndRef} />

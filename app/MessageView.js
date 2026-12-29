@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { IconCopy, IconCheck, IconDownload, IconPaperclip } from './Icons';
+import { IconCopy, IconCheck, IconDownload, IconPaperclip, IconRefresh } from './Icons';
 
 const CodeBlock = ({ lang, code }) => {
   const [copied, setCopied] = useState(false);
@@ -25,7 +25,7 @@ const CodeBlock = ({ lang, code }) => {
   );
 };
 
-export default function MessageView({ m, index, copiedMsgIdx, onCopyMessage }) {
+export default function MessageView({ m, index, isLast, loading, copiedMsgIdx, onCopyMessage, onRegenerate }) {
   if (m.role === 'user') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
@@ -69,11 +69,17 @@ export default function MessageView({ m, index, copiedMsgIdx, onCopyMessage }) {
           </div>
         )}
         {m.text && !m.image && (
-          <div style={{ marginTop: '6px' }}>
+          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '14px' }}>
             <button type="button" onClick={() => onCopyMessage(m.text, index)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: copiedMsgIdx === index ? '#22c55e' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
               {copiedMsgIdx === index ? <IconCheck /> : <IconCopy />}
               <span>{copiedMsgIdx === index ? 'Kopyalandı' : 'Cevabı Kopyala'}</span>
             </button>
+            {isLast && !loading && (
+              <button type="button" onClick={onRegenerate} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+                <IconRefresh />
+                <span>Yeniden Oluştur</span>
+              </button>
+            )}
           </div>
         )}
       </div>

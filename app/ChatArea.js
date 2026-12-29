@@ -1,12 +1,17 @@
 'use client';
 import { useRef, useEffect } from 'react';
 
-const ThinkingOrb = () => (
-  <img
-    src="/loader.gif"
-    alt="NECO AI Düşünüyor"
-    style={{ width: '56px', height: '56px', borderRadius: '50%', objectFit: 'cover', mixBlendMode: 'screen' }}
-  />
+const ThinkingOrb = ({ statusText }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+    <img
+      src="/loader.gif"
+      alt="NECO AI"
+      style={{ width: '54px', height: '54px', borderRadius: '50%', objectFit: 'cover', mixBlendMode: 'screen', flexShrink: 0 }}
+    />
+    <span style={{ fontSize: '14px', fontWeight: '600', color: '#38bdf8', letterSpacing: '0.3px' }}>
+      {statusText}
+    </span>
+  </div>
 );
 
 const TurkishFlag = () => (
@@ -19,7 +24,7 @@ const TurkishFlag = () => (
 );
 
 export default function ChatArea({
-  setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, imageMode,
+  setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
   input, setInput, attachment, setAttachment, handleFileChange, handleSend, setImageMode
 }) {
   const fileInputRef = useRef(null);
@@ -105,13 +110,16 @@ export default function ChatArea({
                 )}
               </div>
             ))}
-            {loading && <div style={{ marginTop: '4px', paddingLeft: '4px' }}><ThinkingOrb /></div>}
+            {loading && (
+              <div style={{ marginTop: '4px', paddingLeft: '4px' }}>
+                <ThinkingOrb statusText={loadingText} />
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
         )}
       </div>
 
-      {/* MOBİLDE DOKUNMAYI VE YAZMAYI GARANTİLEYEN ALT KUTU */}
       <div style={{ padding: '10px 12px 16px', maxWidth: '860px', width: '100%', margin: '0 auto', flexShrink: 0, backgroundColor: '#030712', position: 'relative', zIndex: 30 }}>
         {attachment && (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: '#1e293b', padding: '5px 10px', borderRadius: '10px', fontSize: '12px', marginBottom: '6px' }}>

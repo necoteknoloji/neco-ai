@@ -24,18 +24,35 @@ export default function Home() {
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   useEffect(() => {
-    if (!supabase) return;
+    const loadGuestChats = () => {
+      try {
+        const saved = localStorage.getItem('neco_guest_chats');
+        if (saved) setChats(JSON.parse(saved));
+      } catch {}
+    };
+
+    if (!supabase) { loadGuestChats(); return; }
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSessionUser(session?.user ?? null);
       if (session?.user) fetchUserChats(session.user.id);
+      else loadGuestChats();
     });
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setSessionUser(session?.user ?? null);
       if (session?.user) fetchUserChats(session.user.id);
-      else { setChats([]); setCurrentChatId(null); }
+      else { setCurrentChatId(null); loadGuestChats(); }
     });
     return () => subscription.unsubscribe();
   }, []);
+
+  // Misafir sohbetlerini tarayıcı hafızasında otomatik koru
+  useEffect(() => {
+    if (!sessionUser) {
+      try { localStorage.setItem('neco_guest_chats', JSON.stringify(chats)); } catch {}
+    }
+  }, [chats, sessionUser]);
 
   const fetchUserChats = async (userId) => {
     if (!supabase) return;
@@ -82,6 +99,32 @@ export default function Home() {
     return 'Neco Düşünüyor...';
   };
 
+  const sunucudanYanitAl = async (targetChatId, mesajListesi, gorselMi, metin) => {
+    setLoadingText(belirleDurumMetni(metin));
+    setLoading(true);
+    let aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' };
+
+    try {
+      const url = gorselMi ? '/api/image' : '/api/chat';
+      const payload = gorselMi ? { prompt: metin } : { messages: mesajListesi };
+      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (gorselMi) aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
+      else aiMsg = { role: 'ai', text: data.reply };
+    } catch {}
+
+    const finalMessages = [...mesajListesi, aiMsg];
+    setChats(prev => prev.map(c => c.id === targetChatId ? { ...c, messages: finalMessages } : c));
+
+    if (supabase && sessionUser && targetChatId) {
+      try {
+        const dbMessages = finalMessages.map(m => m.image ? { role: m.role, text: m.text } : m);
+        await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
+      } catch {}
+    }
+    setLoading(false);
+  };
+
   const handleSend = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if ((!input.trim() && !attachment) || loading) return;
@@ -95,7 +138,6 @@ export default function Home() {
     const userMsg = { role: 'user', text: userText, attachment: currentAttachment };
     let targetChatId = currentChatId;
     let updatedMessages = [];
-    let isSavedInDb = false;
 
     if (!targetChatId) {
       const title = userText.slice(0, 28) + (userText.length > 28 ? '...' : '');
@@ -103,7 +145,7 @@ export default function Home() {
       if (supabase && sessionUser) {
         try {
           const { data } = await supabase.from('chats').insert([{ user_id: sessionUser.id, title, messages: updatedMessages }]).select().single();
-          if (data) { targetChatId = data.id; isSavedInDb = true; setChats(prev => [data, ...prev]); setCurrentChatId(targetChatId); }
+          if (data) { targetChatId = data.id; setChats(prev => [data, ...prev]); setCurrentChatId(targetChatId); }
         } catch {}
       }
       if (!targetChatId) {
@@ -115,38 +157,25 @@ export default function Home() {
       const existing = chats.find(c => c.id === targetChatId);
       updatedMessages = [...(existing?.messages || []), userMsg];
       setChats(prev => prev.map(c => c.id === targetChatId ? { ...c, messages: updatedMessages } : c));
-      isSavedInDb = true;
     }
 
-    setLoadingText(belirleDurumMetni(userText));
-    setLoading(true);
-    let aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' };
+    await sunucudanYanitAl(targetChatId, updatedMessages, imageMode, userText);
+  };
 
-    try {
-      const url = imageMode ? '/api/image' : '/api/chat';
-      const payload = imageMode ? { prompt: userText } : { messages: updatedMessages };
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = await res.json();
-      if (imageMode) aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${userText}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
-      else aiMsg = { role: 'ai', text: data.reply };
-    } catch {}
-
-    const finalMessages = [...updatedMessages, aiMsg];
-    setChats(prev => prev.map(c => c.id === targetChatId ? { ...c, messages: finalMessages } : c));
-
-    if (supabase && sessionUser && isSavedInDb) {
-      try {
-        const dbMessages = finalMessages.map(m => m.image ? { role: m.role, text: m.text } : m);
-        await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
-      } catch {}
-    }
-    setLoading(false);
+  const handleRegenerate = async () => {
+    if (!currentChat || loading) return;
+    const msgs = currentChat.messages || [];
+    if (msgs.length < 2) return;
+    const trimmed = msgs[msgs.length - 1].role === 'ai' ? msgs.slice(0, -1) : msgs;
+    const lastUserText = trimmed[trimmed.length - 1]?.text || '';
+    setChats(prev => prev.map(c => c.id === currentChat.id ? { ...c, messages: trimmed } : c));
+    await sunucudanYanitAl(currentChat.id, trimmed, false, lastUserText);
   };
 
   return (
     <div style={{ display: 'flex', height: '100dvh', width: '100vw', backgroundColor: '#030712', color: '#fff', overflow: 'hidden' }}>
       <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
-      <ChatArea setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode} />
+      <ChatArea setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} handleRegenerate={handleRegenerate} setImageMode={setImageMode} />
       {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} onClose={() => setShowAuthModal(false)} />}
     </div>
   );

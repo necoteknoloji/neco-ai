@@ -10,6 +10,7 @@ export default function Sidebar({
   const [menuOpenId, setMenuOpenId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
+  const [mobileMini, setMobileMini] = useState(false);
 
   const startRename = (chat, e) => {
     e.stopPropagation();
@@ -20,9 +21,7 @@ export default function Sidebar({
 
   const submitRename = (id, e) => {
     if (e) e.preventDefault();
-    if (editTitle.trim()) {
-      handleRenameChat(id, editTitle.trim());
-    }
+    if (editTitle.trim()) handleRenameChat(id, editTitle.trim());
     setEditingId(null);
   };
 
@@ -32,31 +31,33 @@ export default function Sidebar({
     setMobileOpen(false);
   };
 
+  const isExpanded = mobileOpen ? !mobileMini : sidebarOpen;
+
   return (
     <>
       {mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 50 }}
-        />
+        <div onClick={() => { setMobileOpen(false); setMobileMini(false); }} style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.65)', zIndex: 50 }} />
       )}
 
-      <aside className={`sidebar-panel ${!sidebarOpen ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+      <aside
+        className={`sidebar-panel ${!sidebarOpen ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}
+        style={mobileOpen && mobileMini ? { width: '68px' } : undefined}
+      >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px', marginBottom: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: isExpanded ? 'space-between' : 'center', padding: '4px', marginBottom: '20px' }}>
             <div onClick={() => { handleNewChat(); setMobileOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
               <img src="/icon.png" alt="N" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-              {(sidebarOpen || mobileOpen) && (
+              {isExpanded && (
                 <img src="/wordmark.png" alt="NECO AI" style={{ height: '52px', width: '140px', objectFit: 'cover', mixBlendMode: 'screen' }} />
               )}
             </div>
-            {mobileOpen && (
+            {mobileOpen && isExpanded && (
               <button onClick={() => setMobileOpen(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>✕</button>
             )}
           </div>
 
           <button onClick={() => { handleNewChat(); setMobileOpen(false); }} style={{
-            width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px',
+            width: '100%', display: 'flex', alignItems: 'center', justifyContent: isExpanded ? 'flex-start' : 'center', gap: '12px', padding: '10px',
             background: activeView === 'chat' && !currentChatId ? '#1e293b' : 'transparent',
             border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '6px'
           }}>
@@ -64,20 +65,20 @@ export default function Sidebar({
               width: '24px', height: '24px', borderRadius: '50%', border: '2px solid #fff',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '16px', flexShrink: 0
             }}>+</span>
-            {(sidebarOpen || mobileOpen) && <span>Yeni Sohbet</span>}
+            {isExpanded && <span>Yeni Sohbet</span>}
           </button>
 
           <button onClick={() => { setActiveView('library'); setMobileOpen(false); }} style={{
-            width: '100%', display: 'flex', alignItems: 'center', gap: '12px', padding: '10px',
+            width: '100%', display: 'flex', alignItems: 'center', justifyContent: isExpanded ? 'flex-start' : 'center', gap: '12px', padding: '10px',
             background: activeView === 'library' ? '#1e293b' : 'transparent',
             border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '18px'
           }}>
             <span style={{ fontSize: '19px', width: '24px', textAlign: 'center', flexShrink: 0 }}>📚</span>
-            {(sidebarOpen || mobileOpen) && <span>Kitaplık</span>}
+            {isExpanded && <span>Kitaplık</span>}
           </button>
 
-          {(sidebarOpen || mobileOpen) ? (
-            <div style={{ overflowY: 'auto', maxHeight: 'calc(100vh - 280px)' }}>
+          {isExpanded ? (
+            <div style={{ overflowY: 'auto', maxHeight: 'calc(100dvh - 280px)' }}>
               <div style={{ fontSize: '12px', color: '#94a3b8', padding: '0 10px 8px', fontWeight: '600' }}>Son Sohbetler</div>
               {!sessionUser && (
                 <div onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ fontSize: '12px', color: '#38bdf8', padding: '6px 10px', cursor: 'pointer' }}>
@@ -125,24 +126,32 @@ export default function Sidebar({
               ))}
             </div>
           ) : (
-            <div style={{ textAlign: 'center', color: '#94a3b8', fontSize: '18px', letterSpacing: '2px', marginTop: '10px' }}>•••</div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px', marginTop: '10px' }}>
+              <div style={{ color: '#94a3b8', fontSize: '18px', letterSpacing: '2px' }}>•••</div>
+              <button
+                onClick={() => mobileOpen ? setMobileMini(false) : setSidebarOpen(true)}
+                title="Menüyü Genişlet"
+                style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}
+              >❯</button>
+            </div>
           )}
         </div>
 
         <div style={{ borderTop: '1px solid #1e293b', paddingTop: '12px' }}>
-          <div onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', padding: '6px', borderRadius: '10px' }}>
+          <div onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ display: 'flex', alignItems: 'center', justifyContent: isExpanded ? 'flex-start' : 'center', gap: '10px', cursor: 'pointer', padding: '6px', borderRadius: '10px' }}>
             <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', flexShrink: 0 }}>👤</div>
-            {(sidebarOpen || mobileOpen) && (
+            {isExpanded && (
               <div style={{ overflow: 'hidden' }}>
                 <div style={{ fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? displayName : 'Giriş Yap / Kayıt Ol'}</div>
                 <div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? sessionUser.email : 'Hesap oluşturmak için tıklayın'}</div>
               </div>
             )}
           </div>
-          {!mobileOpen && (
-            <div style={{ display: 'flex', justifyContent: sidebarOpen ? 'space-between' : 'center', alignItems: 'center', marginTop: '10px', padding: '0 6px' }}>
-              {sidebarOpen && <button onClick={onOpenAuth} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>}
-              <button onClick={() => setSidebarOpen(!sidebarOpen)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>{sidebarOpen ? '❮' : '❯'}</button>
+
+          {isExpanded && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', padding: '0 6px' }}>
+              <button onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>
+              <button onClick={() => mobileOpen ? setMobileMini(true) : setSidebarOpen(false)} title="Menüyü Küçült" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>❮</button>
             </div>
           )}
         </div>

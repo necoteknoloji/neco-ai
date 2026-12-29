@@ -36,66 +36,46 @@ export async function POST(req) {
 
     const hfToken = process.env.HUGGINGFACE_API_KEY?.trim();
     if (!hfToken) {
-      return NextResponse.json({ error: 'HUGGINGFACE_API_KEY eksik.' }, { status: 500 });
+      return NextResponse.json({ error: 'Vercel ayarlarında HUGGINGFACE_API_KEY eksik.' }, { status: 500 });
     }
 
     const englishPrompt = await ingilizceyeCevir(prompt);
-    let hatalar = [];
+    const hatalar = [];
 
-    // 1. DENEME: Hugging Face -> Together (Standart model adı ve sade parametre)
-    try {
-      const togetherUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vdG9nZXRoZXIvdjEvaW1hZ2VzL2dlbmVyYXRpb25z');
-      const res1 = await fetch(togetherUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${hfToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'black-forest-labs/FLUX.1-schnell',
-          prompt: englishPrompt
-        }),
-      });
+    // Hugging Face Güncel Router Modelleri (FLUX.1-schnell, SDXL, SD-v1-5)
+    const modeller = [
+      { ad: 'FLUX', url: 'aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vaGYtaW5mZXJlbmNlL21vZGVscy9ibGFjay1mb3Jlc3QtbGFicy9GTFVYLjEtc2NobmVsbA==' },
+      { ad: 'SDXL', url: 'aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vaGYtaW5mZXJlbmNlL21vZGVscy9zdGFiaWxpdHlhaS9zdGFibGUtZGlmZnVzaW9uLXhsLWJhc2UtMS4w' },
+      { ad: 'SD3', url: 'aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vaGYtaW5mZXJlbmNlL21vZGVscy9zdGFiaWxpdHlhaS9zdGFibGUtZGlmZnVzaW9uLTMtbWVkaXVtLWRpZmZ1c2Vycw==' }
+    ];
 
-      if (res1.ok) {
-        const data = await res1.json();
-        const imgObj = data?.data?.[0];
-        if (imgObj?.b64_json) return NextResponse.json({ image: `data:image/jpeg;base64,${imgObj.b64_json}` });
-        if (imgObj?.url) return NextResponse.json({ image: imgObj.url });
-      } else {
-        const errText = await res1.text();
-        hatalar.push(`T:${res1.status}`);
+    for (const m of modeller) {
+      try {
+        const res = await fetch(coz(m.url), {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${hfToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ inputs: englishPrompt }),
+        });
+
+        if (res.ok) {
+          const contentType = res.headers.get('content-type') || 'image/jpeg';
+          const arrayBuffer = await res.arrayBuffer();
+          const base64Image = Buffer.from(arrayBuffer).toString('base64');
+          return NextResponse.json({ image: `data:${contentType};base64,${base64Image}` });
+        } else {
+          hatalar.push(`${m.ad}:${res.status}`);
+        }
+      } catch (e) {
+        hatalar.push(`${m.ad}:ERR`);
       }
-    } catch (e) { hatalar.push('T:Err'); }
+    }
 
-    // 2. DENEME: Hugging Face -> Nscale Sağlayıcısı (FLUX.1-schnell)
-    try {
-      const nscaleUrl = coz('aHR0cHM6Ly9yb3V0ZXIuaHVnZ2luZ2ZhY2UuY28vbnNjYWxlL3YxL2ltYWdlcy9nZW5lcmF0aW9ucw==');
-      const res2 = await fetch(nscaleUrl, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${hfToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'black-forest-labs/FLUX.1-schnell',
-          prompt: englishPrompt
-        }),
-      });
-
-      if (res2.ok) {
-        const data = await res2.json();
-        const imgObj = data?.data?.[0];
-        if (imgObj?.b64_json) return NextResponse.json({ image: `data:image/jpeg;base64,${imgObj.b64_json}` });
-        if (imgObj?.url) return NextResponse.json({ image: imgObj.url });
-      } else {
-        hatalar.push(`N:${res2.status}`);
-      }
-    } catch (e) { hatalar.push('N:Err'); }
-
-    // 3. DENEME: Cloudflare / Pollinations Yedek (Eğer HF aylık $0.10 ücretsiz kotası dolduysa devreye girer)
-    const fallbackUrl = `${coz('aHR0cHM6Ly9pbWFnZS5wb2xsaW5hdGlvbnMuYWkvcHJvbXB0Lw==')}${encodeURIComponent(englishPrompt)}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 99999)}`;
-    return NextResponse.json({ image: fallbackUrl });
+    return NextResponse.json({
+      error: `Hugging Face görsel oluşturamadı (${hatalar.join(' | ')}). Token yetkisinde "Inference Providers" açık olduğundan emin olun.`
+    }, { status: 500 });
 
   } catch (error) {
     return NextResponse.json({ error: 'Görsel oluşturma hatası.' }, { status: 500 });

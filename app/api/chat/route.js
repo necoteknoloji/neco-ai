@@ -26,7 +26,7 @@ export async function POST(req) {
       if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
     }
 
-    if (!hasImage && /^(neco|selam neco|merhaba neco|slm neco)[!?. ]*$/i.test(userQuestion)) {
+    if (!hasImage && /^(neco+|selam+ neco+|merhaba+ neco+|slm+ neco+)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
     }
 
@@ -40,7 +40,7 @@ export async function POST(req) {
     }
 
     const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
-    const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım|noktalama|imla)/i.test(userQuestion);
+    const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım hatası|yazımını düzelt|noktalama|imla)/i.test(userQuestion);
 
     const bugun = new Date().toLocaleDateString('tr-TR', {
       timeZone: 'Europe/Istanbul',
@@ -54,14 +54,23 @@ export async function POST(req) {
       if (hedefKelime && hedefKelime.length > 1) ekBilgi = await tdkSozlukSorgula(hedefKelime);
     }
 
-    const selamMi = /^(selam|merhaba|slm|mrb|nasılsın)[!?. ]*$/i.test(userQuestion);
+    const selamMi = /^(selam+|merhaba+|slm+|mrb+|nasılsın+|naber+)[!?. ]*$/i.test(userQuestion);
     if (!ekBilgi && !hasImage && !selamMi && !kimlikSorusuMu && userQuestion.length > 3) {
       ekBilgi = await webAramasiYap(userQuestion);
     }
 
-    const SYSTEM_PROMPT = kimlikSorusuMu
-      ? `Sen NECO AI'sın. Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`
-      : `Sen TDK Güncel Türkçe Sözlük ve Yazım Kılavuzu kurallarına hakim, akıcı ve kusursuz Türkçe konuşan zeki bir asistansın. Bugünün tarihi: ${bugun}. Tüm cevaplarında TDK yazım ve noktalama kurallarına titizlikle uy. Kullanıcı bir metnin yazım/noktalama kontrolünü isterse önce düzeltilmiş metni ver, ardından hataları kısaca açıkla. Önceki mesajlarla bağlantıyı koru. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
+    // Sadece gerçekten TDK/yazım denetimi istendiyse o modu aç, normal sohbette ASLA cümle düzeltme!
+    let SYSTEM_PROMPT = '';
+    if (kimlikSorusuMu) {
+      SYSTEM_PROMPT = `Sen NECO AI'sın. Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`;
+    } else if (tdkSorusuMu) {
+      SYSTEM_PROMPT = `Kullanıcı yazım denetimi veya sözlük anlamı sordu. TDK kurallarına göre düzeltmeyi yap veya anlamı açıkla. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
+    } else {
+      SYSTEM_PROMPT = `Sen samimi, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.
+- Kullanıcının "selammm", "naberrr" gibi uzatarak yazdığı kelimeler samimiyet ve sevgi ifadesidir; bunlara sıcak ve doğal bir şekilde karşılık ver.
+- Kullanıcının yazdığı cümlelerdeki yazım hatalarını veya kısaltmaları ASLA düzeltme, doğrudan sorusuna veya sohbetine odaklan.
+- Önceki mesajlarla bağlantıyı koru. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
+    }
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -79,7 +88,7 @@ export async function POST(req) {
           headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model: hasImage ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile',
-            temperature: 0.2,
+            temperature: 0.3,
             max_tokens: 1024,
             messages: hasImage
               ? [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: [{ type: 'text', text: userQuestion || 'Bu görseli Türkçe açıkla.' }, { type: 'image_url', image_url: { url: lastMsg.attachment.content } }] }]
@@ -111,7 +120,7 @@ export async function POST(req) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: hasImage ? [{ role: 'user', parts }] : formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
+            generationConfig: { temperature: 0.3, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
           }),
         });
         if (res.ok) {
@@ -127,7 +136,7 @@ export async function POST(req) {
         const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'openrouter/free', temperature: 0.2, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
+          body: JSON.stringify({ model: 'openrouter/free', temperature: 0.3, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
         });
         if (res.ok) {
           const data = await res.json();

@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { IconLibrary, IconEdit, IconTrash, IconUser, IconSettings } from './Icons';
 
 export default function Sidebar({
   sidebarOpen, setSidebarOpen, mobileOpen, setMobileOpen,
@@ -52,7 +53,7 @@ export default function Sidebar({
               )}
             </div>
             {mobileOpen && isExpanded && (
-              <button onClick={() => setMobileOpen(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>✕</button>
+              <button onClick={() => setMobileOpen(false)} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '18px', cursor: 'pointer' }}>✕</button>
             )}
           </div>
 
@@ -73,7 +74,7 @@ export default function Sidebar({
             background: activeView === 'library' ? '#1e293b' : 'transparent',
             border: 'none', color: '#fff', borderRadius: '10px', cursor: 'pointer', fontSize: '15px', fontWeight: '600', marginBottom: '18px'
           }}>
-            <span style={{ fontSize: '19px', width: '24px', textAlign: 'center', flexShrink: 0 }}>📚</span>
+            <span style={{ width: '24px', display: 'inline-flex', justifyContent: 'center', flexShrink: 0 }}><IconLibrary size={20} /></span>
             {isExpanded && <span>Kitaplık</span>}
           </button>
 
@@ -117,9 +118,13 @@ export default function Sidebar({
                   )}
 
                   {menuOpenId === chat.id && (
-                    <div style={{ position: 'absolute', right: '10px', top: '34px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', zIndex: 70, padding: '4px', display: 'flex', flexDirection: 'column', minWidth: '130px' }}>
-                      <button onClick={(e) => startRename(chat, e)} style={{ background: 'none', border: 'none', color: '#38bdf8', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', textAlign: 'left' }}>✏️ İsim Düzenle</button>
-                      <button onClick={(e) => { handleDeleteChat(chat.id, e); setMenuOpenId(null); }} style={{ background: 'none', border: 'none', color: '#f87171', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', textAlign: 'left' }}>🗑️ Sil</button>
+                    <div style={{ position: 'absolute', right: '10px', top: '34px', backgroundColor: '#0f172a', border: '1px solid #334155', borderRadius: '8px', zIndex: 70, padding: '4px', display: 'flex', flexDirection: 'column', minWidth: '135px' }}>
+                      <button onClick={(e) => startRename(chat, e)} style={{ background: 'none', border: 'none', color: '#38bdf8', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <IconEdit /> <span>İsim Düzenle</span>
+                      </button>
+                      <button onClick={(e) => { handleDeleteChat(chat.id, e); setMenuOpenId(null); }} style={{ background: 'none', border: 'none', color: '#f87171', padding: '7px 10px', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <IconTrash /> <span>Sil</span>
+                      </button>
                     </div>
                   )}
                 </div>
@@ -139,7 +144,9 @@ export default function Sidebar({
 
         <div style={{ borderTop: '1px solid #1e293b', paddingTop: '12px' }}>
           <div onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ display: 'flex', alignItems: 'center', justifyContent: isExpanded ? 'flex-start' : 'center', gap: '10px', cursor: 'pointer', padding: '6px', borderRadius: '10px' }}>
-            <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '2px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '18px', flexShrink: 0 }}>👤</div>
+            <div style={{ width: '36px', height: '36px', borderRadius: '50%', border: '1.8px solid #fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <IconUser size={19} />
+            </div>
             {isExpanded && (
               <div style={{ overflow: 'hidden' }}>
                 <div style={{ fontSize: '13px', fontWeight: 'bold', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{sessionUser ? displayName : 'Giriş Yap / Kayıt Ol'}</div>
@@ -150,7 +157,9 @@ export default function Sidebar({
 
           {isExpanded && (
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', padding: '0 6px' }}>
-              <button onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ background: 'none', border: 'none', color: '#94a3b8', fontSize: '20px', cursor: 'pointer' }}>⚙️</button>
+              <button onClick={() => { onOpenAuth(); setMobileOpen(false); }} style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+                <IconSettings size={20} />
+              </button>
               <button onClick={() => mobileOpen ? setMobileMini(true) : setSidebarOpen(false)} title="Menüyü Küçült" style={{ background: 'none', border: 'none', color: '#fff', fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>❮</button>
             </div>
           )}

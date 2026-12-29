@@ -2,8 +2,13 @@ import { NextResponse } from 'next/server';
 
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 
-async function ingilizceyeCevir(turkceMetin) {
-  // 1. Önce Gemini 2.5 Flash ile kusursuz İngilizce görsel tarifine çevir
+async function genisAciSahneTarifi(turkceMetin) {
+  const sistemKurali = `Convert the Turkish image request into a vivid, literal English image generation prompt.
+RULES:
+1. Always frame as a "medium wide shot, full upper body visible" so hands and held objects are clearly shown (never a tight face close-up).
+2. Explicitly describe every action and object (e.g., if drinking tea, write "holding a steaming glass cup of tea in its paws/hands").
+3. Output ONLY the English prompt sentence, nothing else.`;
+
   if (process.env.GEMINI_API_KEY) {
     try {
       const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -16,24 +21,19 @@ async function ingilizceyeCevir(turkceMetin) {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          contents: [{
-            parts: [{
-              text: `Translate this Turkish image description into a clear, literal English image generation prompt. Keep every single object and detail. Output ONLY the English prompt, nothing else:\n"${turkceMetin}"`
-            }]
-          }],
-          generationConfig: { temperature: 0.1, thinkingConfig: { thinkingBudget: 0 } }
+          contents: [{ parts: [{ text: `${sistemKurali}\n\nRequest: "${turkceMetin}"` }] }],
+          generationConfig: { temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }
         }),
       });
 
       if (res.ok) {
         const data = await res.json();
         const ceviri = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (ceviri && ceviri.length > 2) return ceviri.replace(/^["']|["']$/g, '');
+        if (ceviri && ceviri.length > 3) return ceviri.replace(/^["']|["']$/g, '');
       }
     } catch (e) {}
   }
 
-  // 2. Yedek olarak Groq ile çevir
   if (process.env.GROQ_API_KEY) {
     try {
       const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
@@ -43,10 +43,10 @@ async function ingilizceyeCevir(turkceMetin) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          temperature: 0.1,
+          model: 'llama-3.3-70b-versatile',
+          temperature: 0.2,
           messages: [
-            { role: 'system', content: 'Translate Turkish to literal English for an AI image generator. Output ONLY the English words.' },
+            { role: 'system', content: sistemKurali },
             { role: 'user', content: turkceMetin }
           ],
         }),
@@ -54,7 +54,7 @@ async function ingilizceyeCevir(turkceMetin) {
       if (res.ok) {
         const data = await res.json();
         const ceviri = data.choices[0].message.content.trim();
-        if (ceviri && ceviri.length > 2) return ceviri.replace(/^["']|["']$/g, '');
+        if (ceviri && ceviri.length > 3) return ceviri.replace(/^["']|["']$/g, '');
       }
     } catch (e) {}
   }
@@ -74,7 +74,7 @@ export async function POST(req) {
       return NextResponse.json({ error: 'CLOUDFLARE_ACCOUNT_ID veya CLOUDFLARE_API_TOKEN eksik.' }, { status: 500 });
     }
 
-    const englishPrompt = await ingilizceyeCevir(prompt);
+    const englishPrompt = await genisAciSahneTarifi(prompt);
     const cfUrl = `${coz('aHR0cHM6Ly9hcGkuY2xvdWRmbGFyZS5jb20vY2xpZW50L3Y0L2FjY291bnRzLw==')}${cfAccount}/ai/run/@cf/black-forest-labs/flux-1-schnell`;
 
     const res = await fetch(cfUrl, {
@@ -84,7 +84,7 @@ export async function POST(req) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        prompt: `${englishPrompt}, ultra detailed, sharp focus, 8k`,
+        prompt: `${englishPrompt}, cinematic lighting, ultra detailed, sharp focus, 8k`,
         steps: 8
       }),
     });

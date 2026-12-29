@@ -18,6 +18,7 @@ export default function Home() {
   const [input, setInput] = useState('');
   const [imageMode, setImageMode] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loadingText, setLoadingText] = useState('Neco Düşünüyor...');
   const [attachment, setAttachment] = useState(null);
   const [sessionUser, setSessionUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -74,6 +75,13 @@ export default function Home() {
     e.target.value = '';
   };
 
+  const belirleDurumMetni = (metin) => {
+    if (imageMode) return 'Osta Banana 🍌 ile Görsel Oluşturuluyor...';
+    if (/[0-9]\s*[+\-*/x×÷^%]\s*[0-9]|hesapla|karekök|yüzde/i.test(metin)) return 'Hesaplanıyor...';
+    if (/bugün|güncel|haber|dolar|altın|euro|hava|maç|kaç tl|kimdir|nedir|nerede/i.test(metin)) return "Web'de Aranıyor...";
+    return 'Neco Düşünüyor...';
+  };
+
   const handleSend = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     if ((!input.trim() && !attachment) || loading) return;
@@ -110,6 +118,7 @@ export default function Home() {
       isSavedInDb = true;
     }
 
+    setLoadingText(belirleDurumMetni(userText));
     setLoading(true);
     let aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' };
 
@@ -135,9 +144,9 @@ export default function Home() {
   };
 
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100vw', backgroundColor: '#030712', color: '#fff' }}>
+    <div style={{ display: 'flex', height: '100dvh', width: '100vw', backgroundColor: '#030712', color: '#fff', overflow: 'hidden' }}>
       <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
-      <ChatArea setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode} />
+      <ChatArea setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} setImageMode={setImageMode} />
       {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} onClose={() => setShowAuthModal(false)} />}
     </div>
   );

@@ -12,17 +12,20 @@ async function ingilizceyeCevir(turkceMetin) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          temperature: 0.2,
+          model: 'llama-3.3-70b-versatile',
+          temperature: 0.1,
           messages: [
-            { role: 'system', content: 'Translate the user image prompt into detailed English for an AI image generator. Output ONLY the English prompt.' },
+            {
+              role: 'system',
+              content: 'You are a prompt translator. Translate the Turkish image description into a clear, vivid English image generation prompt keeping EVERY detail (location, objects, actions). Reply with ONLY the English sentence.'
+            },
             { role: 'user', content: turkceMetin }
           ],
         }),
       });
       if (res.ok) {
         const data = await res.json();
-        return data.choices[0].message.content.trim();
+        return data.choices[0].message.content.trim().replace(/^["']|["']$/g, '');
       }
     } catch (e) {}
   }
@@ -39,7 +42,7 @@ export async function POST(req) {
 
     if (!cfAccount || !cfToken) {
       return NextResponse.json({
-        error: 'Vercel ayarlarına CLOUDFLARE_ACCOUNT_ID ve CLOUDFLARE_API_TOKEN eklenmeli.'
+        error: 'Vercel ayarlarında CLOUDFLARE_ACCOUNT_ID veya CLOUDFLARE_API_TOKEN eksik.'
       }, { status: 500 });
     }
 
@@ -52,7 +55,7 @@ export async function POST(req) {
         'Authorization': `Bearer ${cfToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ prompt: englishPrompt, steps: 4 }),
+      body: JSON.stringify({ prompt: englishPrompt, steps: 6 }),
     });
 
     if (res.ok) {

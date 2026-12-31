@@ -25,13 +25,19 @@ const CodeBlock = ({ lang, code }) => {
   );
 };
 
-export default function MessageView({ m, index, isLast, loading, copiedMsgIdx, onCopyMessage, onRegenerate }) {
+export default function MessageView({ theme, m, index, isLast, loading, copiedMsgIdx, onCopyMessage, onRegenerate }) {
+  const isLight = theme === 'light';
+
   if (m.role === 'user') {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-        <div style={{ backgroundColor: '#ffffff', color: '#030712', padding: '10px 15px', borderRadius: '18px 18px 4px 18px', maxWidth: '82%', fontWeight: '600', fontSize: '15px' }}>
+        <div style={{
+          backgroundColor: isLight ? '#0f172a' : '#ffffff',
+          color: isLight ? '#ffffff' : '#030712',
+          padding: '10px 15px', borderRadius: '18px 18px 4px 18px', maxWidth: '82%', fontWeight: '600', fontSize: '15px'
+        }}>
           {m.attachment && (
-            <div style={{ marginBottom: '6px', fontSize: '12px', color: '#2563eb', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ marginBottom: '6px', fontSize: '12px', color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '4px' }}>
               {m.attachment.type?.startsWith('image/')
                 ? <img src={m.attachment.content} alt="Ek" style={{ maxWidth: '180px', borderRadius: '8px' }} />
                 : <><IconPaperclip /> <span>{m.attachment.name}</span></>}
@@ -47,7 +53,7 @@ export default function MessageView({ m, index, isLast, loading, copiedMsgIdx, o
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-      <div style={{ maxWidth: '92%', color: '#f8fafc', fontSize: '15.5px', lineHeight: '1.65' }}>
+      <div style={{ maxWidth: '92%', color: isLight ? '#0f172a' : '#f8fafc', fontSize: '15.5px', lineHeight: '1.65' }}>
         {parts.map((part, i) => {
           if (part.startsWith('```') && part.endsWith('```')) {
             const inner = part.slice(3, -3);
@@ -62,7 +68,7 @@ export default function MessageView({ m, index, isLast, loading, copiedMsgIdx, o
           <div style={{ marginTop: '12px' }}>
             <img src={m.image} alt="NECO AI Görsel" style={{ maxWidth: '320px', width: '100%', borderRadius: '12px', border: '1px solid #334155' }} />
             <div style={{ marginTop: '6px' }}>
-              <a href={m.image} download="neco-ai-gorsel.jpg" style={{ color: '#38bdf8', fontSize: '12px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <a href={m.image} download="neco-ai-gorsel.jpg" style={{ color: '#0284c7', fontSize: '12px', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
                 <IconDownload /> <span>Görseli İndir</span>
               </a>
             </div>
@@ -70,7 +76,7 @@ export default function MessageView({ m, index, isLast, loading, copiedMsgIdx, o
         )}
         {m.text && !m.image && (
           <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <button type="button" onClick={() => onCopyMessage(m.text, index)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: copiedMsgIdx === index ? '#22c55e' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+            <button type="button" onClick={() => onCopyMessage(m.text, index)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: copiedMsgIdx === index ? '#16a34a' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
               {copiedMsgIdx === index ? <IconCheck /> : <IconCopy />}
               <span>{copiedMsgIdx === index ? 'Kopyalandı' : 'Cevabı Kopyala'}</span>
             </button>

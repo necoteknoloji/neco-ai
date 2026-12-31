@@ -3,10 +3,22 @@ import { useState, useRef, useEffect } from 'react';
 import { IconImageSpark, IconSend, IconPaperclip } from './Icons';
 import MessageView from './MessageView';
 
-const ThinkingOrb = ({ statusText }) => (
+const ThinkingOrb = ({ statusText, isLight }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-    <img src="/loader.gif" alt="NECO AI" style={{ width: '54px', height: '54px', borderRadius: '50%', objectFit: 'cover', mixBlendMode: 'screen', flexShrink: 0 }} />
-    <span style={{ fontSize: '14px', fontWeight: '600', color: '#38bdf8', letterSpacing: '0.3px' }}>{statusText}</span>
+    <img
+      src="/loader.gif"
+      alt="NECO AI"
+      style={{
+        width: '48px',
+        height: '48px',
+        borderRadius: '50%',
+        objectFit: 'cover',
+        mixBlendMode: isLight ? 'normal' : 'screen',
+        boxShadow: isLight ? '0 2px 10px rgba(0,0,0,0.2)' : 'none',
+        flexShrink: 0
+      }}
+    />
+    <span style={{ fontSize: '14px', fontWeight: '600', color: isLight ? '#0284c7' : '#38bdf8', letterSpacing: '0.3px' }}>{statusText}</span>
   </div>
 );
 
@@ -105,9 +117,9 @@ export default function ChatArea({
         ) : (
           <div style={{ maxWidth: '860px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {msgs.map((m, i) => (
-              <MessageView key={i} m={m} index={i} isLast={i === msgs.length - 1} loading={loading} copiedMsgIdx={copiedMsgIdx} onCopyMessage={handleCopyMessage} onRegenerate={handleRegenerate} />
+              <MessageView key={i} theme={theme} m={m} index={i} isLast={i === msgs.length - 1} loading={loading} copiedMsgIdx={copiedMsgIdx} onCopyMessage={handleCopyMessage} onRegenerate={handleRegenerate} />
             ))}
-            {loading && <div style={{ marginTop: '4px', paddingLeft: '4px' }}><ThinkingOrb statusText={loadingText} /></div>}
+            {loading && <div style={{ marginTop: '4px', paddingLeft: '4px' }}><ThinkingOrb statusText={loadingText} isLight={isLight} /></div>}
             <div ref={messagesEndRef} />
           </div>
         )}

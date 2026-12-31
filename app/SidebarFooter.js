@@ -3,7 +3,7 @@ import { IconUser, IconSettings, IconSun, IconMoon } from './Icons';
 
 export default function SidebarFooter({
   isLight, borderCol, textCol, isExpanded, sessionUser, displayName,
-  onOpenAuth, setMobileOpen, toggleTheme, mobileOpen, setMobileMini, setSidebarOpen
+  onOpenAuth, setMobileOpen, toggleTheme, mobileOpen, setSidebarOpen
 }) {
   return (
     <div style={{ borderTop: `1px solid ${borderCol}`, paddingTop: '12px' }}>
@@ -29,7 +29,7 @@ export default function SidebarFooter({
             {isLight ? <IconMoon size={20} /> : <IconSun size={20} />}
           </button>
 
-          <button onClick={() => mobileOpen ? setMobileMini(true) : setSidebarOpen(false)} title="Menüyü Küçült" style={{ background: 'none', border: 'none', color: textCol, fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>❮</button>
+          <button onClick={() => mobileOpen ? setMobileOpen(false) : setSidebarOpen(false)} title="Menüyü Kapat / Daralt" style={{ background: 'none', border: 'none', color: textCol, fontSize: '20px', fontWeight: 'bold', cursor: 'pointer' }}>❮</button>
         </div>
       )}
     </div>

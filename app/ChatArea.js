@@ -36,6 +36,7 @@ export default function ChatArea({
   input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, setImageMode
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
+  const [demoDismissed, setDemoDismissed] = useState(false);
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
 
@@ -76,19 +77,30 @@ export default function ChatArea({
         </div>
       </header>
 
-      {imageMode && (
+      {imageMode && !demoDismissed && (
         <div style={{
           backgroundColor: 'rgba(220, 38, 38, 0.22)',
           borderBottom: '1px solid rgba(239, 68, 68, 0.45)',
           color: isLight ? '#991b1b' : '#fecaca',
           fontSize: '12px',
           fontWeight: '500',
-          textAlign: 'center',
-          padding: '6px 12px',
+          padding: '7px 14px',
           backdropFilter: 'blur(6px)',
-          flexShrink: 0
+          flexShrink: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '10px'
         }}>
-          Osta Banana şu an DEMO aşamasındadır. Olumsuz, yanlış veya eksik sonuçlardan dolayı özür dileriz.
+          <span style={{ flex: 1, textAlign: 'center' }}>
+            Osta Banana 🍌 şu an DEMO aşamasındadır. Yanlış, Eksik veya Olumsuz sonuçlardan dolayı özür dileriz.
+          </span>
+          <button
+            type="button"
+            onClick={() => setDemoDismissed(true)}
+            title="Kapat"
+            style={{ background: 'none', border: 'none', color: 'inherit', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', padding: '0 4px', flexShrink: 0 }}
+          >✕</button>
         </div>
       )}
 

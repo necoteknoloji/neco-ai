@@ -26,6 +26,11 @@ export async function POST(req) {
       if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
     }
 
+    // 1. Doğrudan "Selam" veya "Selamünaleyküm" denildiğinde samimi ve kültüre uygun yanıt ver
+    if (!hasImage && /^(selam+|selamün\s*aleyküm|selamun\s*aleykum|sa|s\.a\.?)[!?. ]*$/i.test(userQuestion)) {
+      return NextResponse.json({ reply: "Aleykümselam, hoş geldin! Size nasıl yardımcı olabilirim?" });
+    }
+
     if (!hasImage && /^(neco+|selam+ neco+|merhaba+ neco+|slm+ neco+)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
     }
@@ -42,6 +47,9 @@ export async function POST(req) {
     const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
     const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım hatası|yazımını düzelt|noktalama|imla)/i.test(userQuestion);
 
+    // Web aramasını SADECE gerçekten güncel veri (dolar, hava, maç, haber, bugün) sorulursa çalıştır!
+    const guncelVeriSorusuMu = /(bugün|güncel|haber|dolar|euro|altın|borsa|hava durumu|maç|kaç tl|fiyatı|2025|2026)/i.test(userQuestion);
+
     const bugun = new Date().toLocaleDateString('tr-TR', {
       timeZone: 'Europe/Istanbul',
       day: 'numeric', month: 'long', year: 'numeric', weekday: 'long'
@@ -54,22 +62,22 @@ export async function POST(req) {
       if (hedefKelime && hedefKelime.length > 1) ekBilgi = await tdkSozlukSorgula(hedefKelime);
     }
 
-    const selamMi = /^(selam+|merhaba+|slm+|mrb+|nasılsın+|naber+)[!?. ]*$/i.test(userQuestion);
-    if (!ekBilgi && !hasImage && !selamMi && !kimlikSorusuMu && userQuestion.length > 3) {
+    if (!ekBilgi && !hasImage && guncelVeriSorusuMu && !kimlikSorusuMu) {
       ekBilgi = await webAramasiYap(userQuestion);
     }
 
-    // Sadece gerçekten TDK/yazım denetimi istendiyse o modu aç, normal sohbette ASLA cümle düzeltme!
     let SYSTEM_PROMPT = '';
     if (kimlikSorusuMu) {
       SYSTEM_PROMPT = `Sen NECO AI'sın. Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`;
     } else if (tdkSorusuMu) {
       SYSTEM_PROMPT = `Kullanıcı yazım denetimi veya sözlük anlamı sordu. TDK kurallarına göre düzeltmeyi yap veya anlamı açıkla. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
     } else {
-      SYSTEM_PROMPT = `Sen samimi, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.
-- Kullanıcının "selammm", "naberrr" gibi uzatarak yazdığı kelimeler samimiyet ve sevgi ifadesidir; bunlara sıcak ve doğal bir şekilde karşılık ver.
-- Kullanıcının yazdığı cümlelerdeki yazım hatalarını veya kısaltmaları ASLA düzeltme, doğrudan sorusuna veya sohbetine odaklan.
-- Önceki mesajlarla bağlantıyı koru. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
+      SYSTEM_PROMPT = `Sen Türkiye'de geliştirilmiş saygılı, kültürlü, zeki ve doğal konuşan bir Türkçe yapay zeka asistanısın. Bugünün tarihi: ${bugun}.
+TEMEL İLKELERİN:
+1. DİNİ VE KÜLTÜREL SAYGI: Türk ve İslam kültürüne saygılı ol. "Dünyanın en güzel insanı kimdir?" gibi manevi ve kültürel sorularda magazin listeleri yerine İslam kültüründe güzelliğiyle bilinen Hz. Yusuf (a.s.) ve ahlakı ile güzelliği övülen Hz. Muhammed (s.a.v.)'den bahset.
+2. ASLA UYDURMA (HALÜSİNASYON YASAĞI): Bilmediğin bir kişi veya konu hakkında asla uydurma bilgi verme; hiç kimseye uydurma dini sıfat (peygamber vb.) yakıştırma. İslam inancına göre son peygamber Hz. Muhammed (s.a.v.)'dir.
+3. SAMİMİ DİL: Kullanıcının "selammm", "naberrr" gibi uzatarak yazdığı kelimeleri asla düzeltme, sıcak karşılık ver.
+4. BİÇİM: Yazılarında yıldız (*) veya kare (#) kullanma. Önceki mesajlarla bağlantıyı koru.${ekBilgi ? `\n\n[GÜNCEL İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
     }
 
     const formattedHistory = recentMessages.map(m => {
@@ -80,7 +88,7 @@ export async function POST(req) {
       return { role: m.role === 'ai' ? 'assistant' : 'user', content };
     });
 
-    // 1. ÖNCELİK: GROQ
+    // 1. ÖNCELİK: GROQ (70B Yüksek Zeka Modeli)
     if (process.env.GROQ_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
@@ -88,7 +96,7 @@ export async function POST(req) {
           headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
             model: hasImage ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile',
-            temperature: 0.3,
+            temperature: 0.2,
             max_tokens: 1024,
             messages: hasImage
               ? [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: [{ type: 'text', text: userQuestion || 'Bu görseli Türkçe açıkla.' }, { type: 'image_url', image_url: { url: lastMsg.attachment.content } }] }]
@@ -120,7 +128,7 @@ export async function POST(req) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: hasImage ? [{ role: 'user', parts }] : formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.3, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
+            generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
           }),
         });
         if (res.ok) {
@@ -130,13 +138,13 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER YEDEK
+    // 3. ÖNCELİK: OPENROUTER (Uydurma yapmayan büyük model)
     if (process.env.OPENROUTER_API_KEY && !hasImage) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'openrouter/free', temperature: 0.3, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
+          body: JSON.stringify({ model: 'meta-llama/llama-3.3-70b-instruct:free', temperature: 0.2, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
         });
         if (res.ok) {
           const data = await res.json();

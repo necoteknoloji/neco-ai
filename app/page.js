@@ -10,6 +10,7 @@ const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
 const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supabaseAnonKey) : null;
 
 export default function Home() {
+  const [theme, setTheme] = useState('dark');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeView, setActiveView] = useState('chat');
@@ -23,6 +24,8 @@ export default function Home() {
   const [attachment, setAttachment] = useState(null);
   const [sessionUser, setSessionUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
+
+  const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
 
   const loadGuestChats = () => {
     try {
@@ -120,7 +123,6 @@ export default function Home() {
 
     if (supabase && sessionUser && targetChatId) {
       try {
-        // Görsel kalıcı Supabase URL olduğu için artık veritabanına da tam olarak kaydedilir!
         const dbMessages = finalMessages.map(m => (m.image && m.image.startsWith('data:')) ? { role: m.role, text: m.text } : m);
         await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
       } catch {}
@@ -176,11 +178,10 @@ export default function Home() {
   };
 
   return (
-    <div style={{ display: 'flex', height: '100dvh', width: '100vw', backgroundColor: '#030712', color: '#fff', overflow: 'hidden' }}>
-      <Sidebar sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
-      <ChatArea setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} handleRegenerate={handleRegenerate} setImageMode={setImageMode} />
+    <div style={{ display: 'flex', height: '100dvh', width: '100vw', backgroundColor: theme === 'light' ? '#f8fafc' : '#030712', color: theme === 'light' ? '#0f172a' : '#fff', overflow: 'hidden' }}>
+      <Sidebar theme={theme} toggleTheme={toggleTheme} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
+      <ChatArea theme={theme} setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} handleRegenerate={handleRegenerate} setImageMode={setImageMode} />
       {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} onClose={() => setShowAuthModal(false)} />}
     </div>
   );
 }
-

@@ -11,7 +11,7 @@ const ThinkingOrb = ({ statusText }) => (
 );
 
 const TurkishFlag = () => (
-  <svg width="34" height="24" viewBox="0 0 1200 800" style={{ borderRadius: '4px', boxShadow: '0 0 8px rgba(0,0,0,0.4)', flexShrink: 0 }}>
+  <svg width="34" height="24" viewBox="0 0 1200 800" style={{ borderRadius: '4px', boxShadow: '0 0 8px rgba(0,0,0,0.3)', flexShrink: 0 }}>
     <rect width="1200" height="800" fill="#E30A17" />
     <circle cx="425" cy="400" r="200" fill="#ffffff" />
     <circle cx="475" cy="400" r="160" fill="#E30A17" />
@@ -20,12 +20,18 @@ const TurkishFlag = () => (
 );
 
 export default function ChatArea({
-  setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
+  theme, setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
   input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, setImageMode
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
+
+  const isLight = theme === 'light';
+  const mainBg = isLight ? 'radial-gradient(circle at top, #e0f2fe 0%, #f8fafc 60%)' : 'radial-gradient(circle at top, #0a1428 0%, #030712 60%)';
+  const textCol = isLight ? '#0f172a' : '#ffffff';
+  const borderCol = isLight ? '#cbd5e1' : '#1e293b';
+  const inputBg = isLight ? '#ffffff' : '#030712';
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -40,10 +46,10 @@ export default function ChatArea({
   const msgs = currentChat?.messages || [];
 
   return (
-    <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', background: 'radial-gradient(circle at top, #0a1428 0%, #030712 60%)', minWidth: 0, height: '100%' }}>
-      <header style={{ height: '60px', borderBottom: '1px solid #1e293b', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px', flexShrink: 0, zIndex: 10 }}>
+    <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', background: mainBg, color: textCol, minWidth: 0, height: '100%' }}>
+      <header style={{ height: '60px', borderBottom: `1px solid ${borderCol}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 14px', flexShrink: 0, zIndex: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button type="button" className="mobile-menu-btn" onClick={() => setMobileOpen(true)} style={{ background: 'none', border: 'none', color: '#fff', fontSize: '24px', padding: '4px', cursor: 'pointer' }}>☰</button>
+          <button type="button" className="mobile-menu-btn" onClick={() => setMobileOpen(true)} style={{ background: 'none', border: 'none', color: textCol, fontSize: '24px', padding: '4px', cursor: 'pointer' }}>☰</button>
           <img src="/icon.png" alt="NECO AI" className="mobile-menu-btn" onClick={() => setMobileOpen(true)} style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', cursor: 'pointer' }} />
         </div>
         <div style={{ fontSize: '16px', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '48%' }}>
@@ -58,15 +64,31 @@ export default function ChatArea({
         </div>
       </header>
 
+      {imageMode && (
+        <div style={{
+          backgroundColor: 'rgba(220, 38, 38, 0.22)',
+          borderBottom: '1px solid rgba(239, 68, 68, 0.45)',
+          color: isLight ? '#991b1b' : '#fecaca',
+          fontSize: '12px',
+          fontWeight: '500',
+          textAlign: 'center',
+          padding: '6px 12px',
+          backdropFilter: 'blur(6px)',
+          flexShrink: 0
+        }}>
+          Osta Banana şu an DEMO aşamasındadır. Olumsuz, yanlış veya eksik sonuçlardan dolayı özür dileriz.
+        </div>
+      )}
+
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '16px', display: 'flex', flexDirection: 'column' }}>
         {activeView === 'library' ? (
           <div>
-            <h2 style={{ fontSize: '18px', marginBottom: '16px', color: '#38bdf8' }}>Üretilen Görseller ({allLibraryImages.length})</h2>
+            <h2 style={{ fontSize: '18px', marginBottom: '16px', color: '#0284c7' }}>Üretilen Görseller ({allLibraryImages.length})</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '14px' }}>
               {allLibraryImages.map((img, i) => (
-                <div key={i} style={{ backgroundColor: '#0f172a', borderRadius: '12px', padding: '10px', border: '1px solid #1e293b' }}>
+                <div key={i} style={{ backgroundColor: isLight ? '#ffffff' : '#0f172a', borderRadius: '12px', padding: '10px', border: `1px solid ${borderCol}` }}>
                   <img src={img.url} alt="Görsel" style={{ width: '100%', borderRadius: '8px' }} />
-                  <p style={{ fontSize: '12px', color: '#94a3b8', marginTop: '8px' }}>{img.prompt}</p>
+                  <p style={{ fontSize: '12px', color: '#64748b', marginTop: '8px' }}>{img.prompt}</p>
                 </div>
               ))}
             </div>
@@ -74,7 +96,7 @@ export default function ChatArea({
         ) : !currentChat ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 12px' }}>
             <img src="/icon.png" alt="NECO AI" style={{ width: '92px', height: '92px', borderRadius: '50%', objectFit: 'cover', marginBottom: '4px', boxShadow: '0 0 28px rgba(56, 189, 248, 0.35)' }} />
-            <img src="/wordmark.png" alt="NECO AI" style={{ height: '74px', width: '230px', objectFit: 'cover', mixBlendMode: 'screen', marginBottom: '4px' }} />
+            <img src="/wordmark.png" alt="NECO AI" style={{ height: '74px', width: '230px', objectFit: 'cover', mixBlendMode: isLight ? 'difference' : 'screen', marginBottom: '4px' }} />
             <div style={{ fontSize: '19px', fontWeight: 'bold', lineHeight: '1.4' }}>
               <div>Hoş Geldin,</div>
               <div>Nasılsın {displayName}</div>
@@ -91,23 +113,23 @@ export default function ChatArea({
         )}
       </div>
 
-      <div style={{ padding: '10px 12px 16px', maxWidth: '860px', width: '100%', margin: '0 auto', flexShrink: 0, backgroundColor: '#030712', position: 'relative', zIndex: 30 }}>
+      <div style={{ padding: '10px 12px 16px', maxWidth: '860px', width: '100%', margin: '0 auto', flexShrink: 0, position: 'relative', zIndex: 30 }}>
         {attachment && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: '#1e293b', padding: '5px 10px', borderRadius: '10px', fontSize: '12px', marginBottom: '6px' }}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: isLight ? '#e2e8f0' : '#1e293b', padding: '5px 10px', borderRadius: '10px', fontSize: '12px', marginBottom: '6px' }}>
             <IconPaperclip /> <span>{attachment.name}</span>
-            <button type="button" onClick={() => setAttachment(null)} style={{ background: 'none', border: 'none', color: '#f87171', cursor: 'pointer' }}>✕</button>
+            <button type="button" onClick={() => setAttachment(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>✕</button>
           </div>
         )}
         <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', border: '2px solid #ffffff', borderRadius: '999px', padding: '5px 12px', backgroundColor: '#030712', minWidth: 0 }}>
+          <div style={{ flex: 1, display: 'flex', alignItems: 'center', border: `2px solid ${textCol}`, borderRadius: '999px', padding: '5px 12px', backgroundColor: inputBg, minWidth: 0 }}>
             <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: 'none', border: 'none', color: '#ffffff', fontSize: '26px', fontWeight: 'bold', cursor: 'pointer', padding: '0 6px', lineHeight: '1' }}>+</button>
-            <input type="text" inputMode="text" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} placeholder={imageMode ? "Çizilecek görseli tarif et..." : "Neco'ya Sor..."} style={{ flex: 1, background: 'none', border: 'none', color: '#ffffff', fontSize: '16px', outline: 'none', padding: '8px 6px', minWidth: 0, WebkitAppearance: 'none' }} />
-            <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '999px', border: '2px solid #ffffff', cursor: 'pointer', backgroundColor: imageMode ? '#ffffff' : 'transparent', color: imageMode ? '#030712' : '#ffffff', fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
+            <button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: 'none', border: 'none', color: textCol, fontSize: '26px', fontWeight: 'bold', cursor: 'pointer', padding: '0 6px', lineHeight: '1' }}>+</button>
+            <input type="text" inputMode="text" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} placeholder={imageMode ? "Çizilecek görseli tarif et..." : "Neco'ya Sor..."} style={{ flex: 1, background: 'none', border: 'none', color: textCol, fontSize: '16px', outline: 'none', padding: '8px 6px', minWidth: 0, WebkitAppearance: 'none' }} />
+            <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '999px', border: `2px solid ${textCol}`, cursor: 'pointer', backgroundColor: imageMode ? textCol : 'transparent', color: imageMode ? inputBg : textCol, fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
               <span>{imageMode ? 'ON' : 'OFF'}</span><IconImageSpark size={15} />
             </button>
           </div>
-          <button type="submit" style={{ background: 'none', border: 'none', color: '#ffffff', cursor: 'pointer', padding: '6px', display: 'flex', alignItems: 'center' }}>
+          <button type="submit" style={{ background: 'none', border: 'none', color: textCol, cursor: 'pointer', padding: '6px', display: 'flex', alignItems: 'center' }}>
             <IconSend size={22} />
           </button>
         </form>

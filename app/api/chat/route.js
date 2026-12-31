@@ -15,6 +15,8 @@ function metinTemizle(metin) {
 export async function POST(req) {
   try {
     const body = await req.json();
+    const userName = (body.userName || '').trim();
+    const aiStyle = body.aiStyle || 'dogal';
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
     const recentMessages = rawMessages.slice(-10);
     const lastMsg = recentMessages[recentMessages.length - 1];
@@ -26,16 +28,14 @@ export async function POST(req) {
       if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
     }
 
-    // 1. Selamlaşma
     if (!hasImage && /^(selam+|selamün\s*aleyküm|selamun\s*aleykum|sa|s\.a\.?)[!?. ]*$/i.test(userQuestion)) {
-      return NextResponse.json({ reply: "Aleykümselam, hoş geldin! Size nasıl yardımcı olabilirim?" });
+      return NextResponse.json({ reply: `Aleykümselam${userName ? ` ${userName}` : ''}, hoş geldin! Size nasıl yardımcı olabilirim?` });
     }
 
     if (!hasImage && /^(neco+|selam+ neco+|merhaba+ neco+|slm+ neco+)[!?. ]*$/i.test(userQuestion)) {
-      return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
+      return NextResponse.json({ reply: `Efendim${userName ? ` ${userName}` : ''}, buyurun! Size nasıl yardımcı olabilirim?` });
     }
 
-    // 2. Kimlik sorulduğunda (yazım hatası olsa bile: kimsn, kimsin, yapımcın vb.) doğrudan tanıtım metnini ver
     if (!hasImage && /(kimsin|kimsn|sen kim|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion)) {
       return NextResponse.json({
         reply: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."
@@ -70,9 +70,12 @@ export async function POST(req) {
       ekBilgi = await webAramasiYap(userQuestion);
     }
 
+    const isimNotu = userName ? ` Konuştuğun kullanıcının adı: ${userName} (gerektiğinde adıyla hitap et).` : '';
+    const tarzNotu = aiStyle === 'kisa' ? ' Cevaplarını çok kısa ve öz ver.' : (aiStyle === 'detayli' ? ' Cevaplarını kapsamlı ve detaylı açıkla.' : '');
+
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
-      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}. Türk ve İslam kültürüne saygılı ol (örneğin manevi güzellik sorularında Hz. Yusuf ve Hz. Muhammed'den bahset), bilmediğin kişiler hakkında asla bilgi uydurma. Yıldız veya kare işareti kullanmadan, önceki mesajlarla bağlantılı olarak doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${isimNotu}${tarzNotu} Türk ve İslam kültürüne saygılı ol (örneğin manevi güzellik sorularında Hz. Yusuf ve Hz. Muhammed'den bahset), bilmediğin kişiler hakkında asla bilgi uydurma. Yıldız veya kare işareti kullanmadan, önceki mesajlarla bağlantılı olarak doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -103,7 +106,7 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GROQ
+    // 2. ÖNCELİK: GROQ (Görsel varsa Vision modeli, yoksa 70B)
     if (process.env.GROQ_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {

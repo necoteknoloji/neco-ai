@@ -26,12 +26,20 @@ export async function POST(req) {
       if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
     }
 
+    // 1. Selamlaşma
     if (!hasImage && /^(selam+|selamün\s*aleyküm|selamun\s*aleykum|sa|s\.a\.?)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Aleykümselam, hoş geldin! Size nasıl yardımcı olabilirim?" });
     }
 
     if (!hasImage && /^(neco+|selam+ neco+|merhaba+ neco+|slm+ neco+)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Efendim, buyurun! Size nasıl yardımcı olabilirim?" });
+    }
+
+    // 2. Kimlik sorulduğunda (yazım hatası olsa bile: kimsn, kimsin, yapımcın vb.) doğrudan tanıtım metnini ver
+    if (!hasImage && /(kimsin|kimsn|sen kim|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion)) {
+      return NextResponse.json({
+        reply: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."
+      });
     }
 
     const anlamsizMi = !hasImage && (
@@ -43,7 +51,6 @@ export async function POST(req) {
       return NextResponse.json({ reply: "Buyurun, sizi dinliyorum. Size nasıl yardımcı olabilirim?" });
     }
 
-    const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
     const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım hatası|yazımını düzelt|noktalama|imla)/i.test(userQuestion);
     const guncelVeriSorusuMu = /(bugün|güncel|haber|dolar|euro|altın|borsa|hava durumu|maç|kaç tl|fiyatı|2025|2026)/i.test(userQuestion);
 
@@ -59,23 +66,13 @@ export async function POST(req) {
       if (hedefKelime && hedefKelime.length > 1) ekBilgi = await tdkSozlukSorgula(hedefKelime);
     }
 
-    if (!ekBilgi && !hasImage && guncelVeriSorusuMu && !kimlikSorusuMu) {
+    if (!ekBilgi && !hasImage && guncelVeriSorusuMu) {
       ekBilgi = await webAramasiYap(userQuestion);
     }
 
-    let SYSTEM_PROMPT = '';
-    if (kimlikSorusuMu) {
-      SYSTEM_PROMPT = `Sen NECO AI'sın. Kullanıcı kimliğini sordu. Şu cevabı ver: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."`;
-    } else if (tdkSorusuMu) {
-      SYSTEM_PROMPT = `Kullanıcı yazım denetimi veya sözlük anlamı sordu. TDK kurallarına göre düzeltmeyi yap veya anlamı açıkla. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
-    } else {
-      SYSTEM_PROMPT = `Sen Türkiye'de geliştirilmiş saygılı, kültürlü, çok zeki ve doğal konuşan bir Türkçe yapay zeka asistanısın. Bugünün tarihi: ${bugun}.
-TEMEL İLKELERİN:
-1. DİNİ VE KÜLTÜREL SAYGI: Türk ve İslam kültürüne saygılı ol. "Dünyanın en güzel insanı kimdir?" gibi manevi ve kültürel sorularda İslam kültüründe güzelliğiyle bilinen Hz. Yusuf (a.s.) ve ahlakı ile güzelliği övülen Hz. Muhammed (s.a.v.)'den bahset.
-2. ASLA UYDURMA: Bilmediğin bir kişi hakkında uydurma bilgi verme; hiç kimseye uydurma dini sıfat yakıştırma. İslam inancına göre son peygamber Hz. Muhammed (s.a.v.)'dir.
-3. SAMİMİ DİL: Kullanıcının "selammm", "naberrr" gibi uzatarak yazdığı kelimeleri düzeltme, sıcak karşılık ver.
-4. BİÇİM: Yazılarında yıldız (*) veya kare (#) kullanma. Önceki mesajlarla bağlantıyı koru.${ekBilgi ? `\n\n[GÜNCEL İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
-    }
+    const SYSTEM_PROMPT = tdkSorusuMu
+      ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}. Türk ve İslam kültürüne saygılı ol (örneğin manevi güzellik sorularında Hz. Yusuf ve Hz. Muhammed'den bahset), bilmediğin kişiler hakkında asla bilgi uydurma. Yıldız veya kare işareti kullanmadan, önceki mesajlarla bağlantılı olarak doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -85,7 +82,7 @@ TEMEL İLKELERİN:
       return { role: m.role === 'ai' ? 'assistant' : 'user', content };
     });
 
-    // 1. ÖNCELİK: NVIDIA NIM (Yüksek Zeka - Qwen 2.5 72B / Llama 3.3 70B)
+    // 1. ÖNCELİK: NVIDIA NIM
     if (process.env.NVIDIA_API_KEY && !hasImage) {
       try {
         const nvUrl = coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw==');

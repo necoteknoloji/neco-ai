@@ -18,9 +18,9 @@ export async function POST(req) {
     const userName = (body.userName || '').trim();
     const aiStyle = body.aiStyle || 'dogal';
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
-    const recentMessages = rawMessages.slice(-10);
+    const recentMessages = rawMessages.slice(-8);
     const lastMsg = recentMessages[recentMessages.length - 1];
-    const hasImage = lastMsg?.attachment?.type?.startsWith('image/');
+    const hasImage = Boolean(lastMsg?.attachment?.content?.startsWith('data:image/'));
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
     if (!hasImage) {
@@ -75,7 +75,7 @@ export async function POST(req) {
 
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
-      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${isimNotu}${tarzNotu} Türk ve İslam kültürüne saygılı ol (örneğin manevi güzellik sorularında Hz. Yusuf ve Hz. Muhammed'den bahset), bilmediğin kişiler hakkında asla bilgi uydurma. Yıldız veya kare işareti kullanmadan, önceki mesajlarla bağlantılı olarak doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${isimNotu}${tarzNotu} Türk ve İslam kültürüne saygılı ol, bilmediğin kişiler hakkında asla bilgi uydurma. Yıldız veya kare işareti kullanmadan, önceki mesajlarla bağlantılı olarak doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
     const formattedHistory = recentMessages.map(m => {
       let content = m.text || m.content || '';
@@ -85,18 +85,28 @@ export async function POST(req) {
       return { role: m.role === 'ai' ? 'assistant' : 'user', content };
     });
 
-    // 1. ÖNCELİK: NVIDIA NIM
-    if (process.env.NVIDIA_API_KEY && !hasImage) {
+    const visionMessages = hasImage ? [
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: `${SYSTEM_PROMPT}\n\nSoru: ${userQuestion || 'Bu görselde ne görüyorsun, detaylıca Türkçe açıkla.'}` },
+          { type: 'image_url', image_url: { url: lastMsg.attachment.content } }
+        ]
+      }
+    ] : null;
+
+    // 1. ÖNCELİK: NVIDIA NIM (Hem Metin Hem Görsel Okuma)
+    if (process.env.NVIDIA_API_KEY) {
       try {
         const nvUrl = coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw==');
         const res = await fetch(nvUrl, {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.NVIDIA_API_KEY.trim()}`, 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            model: 'meta/llama-3.3-70b-instruct',
+            model: hasImage ? 'meta/llama-3.2-90b-vision-instruct' : 'meta/llama-3.3-70b-instruct',
             temperature: 0.2,
             max_tokens: 1024,
-            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
+            messages: hasImage ? visionMessages : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
           }),
         });
         if (res.ok) {
@@ -106,7 +116,7 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GROQ (Görsel varsa Vision modeli, yoksa 70B)
+    // 2. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
@@ -116,9 +126,7 @@ export async function POST(req) {
             model: hasImage ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile',
             temperature: 0.2,
             max_tokens: 1024,
-            messages: hasImage
-              ? [{ role: 'system', content: SYSTEM_PROMPT }, { role: 'user', content: [{ type: 'text', text: userQuestion || 'Bu görseli Türkçe açıkla.' }, { type: 'image_url', image_url: { url: lastMsg.attachment.content } }] }]
-              : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
+            messages: hasImage ? visionMessages : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
           }),
         });
         if (res.ok) {
@@ -137,8 +145,11 @@ export async function POST(req) {
         const headers = { 'Content-Type': 'application/json' };
         if (!apiKey.startsWith('AIza')) headers['x-goog-api-key'] = apiKey;
 
-        const parts = [{ text: userQuestion || 'Bu görseli incele.' }];
-        if (hasImage) parts.push({ inline_data: { mime_type: lastMsg.attachment.type, data: lastMsg.attachment.content.split(',')[1] } });
+        const parts = [{ text: userQuestion || 'Bu görseli Türkçe incele.' }];
+        if (hasImage) {
+          const base64Data = lastMsg.attachment.content.split(',')[1];
+          parts.push({ inline_data: { mime_type: 'image/jpeg', data: base64Data } });
+        }
 
         const res = await fetch(url, {
           method: 'POST',
@@ -152,21 +163,6 @@ export async function POST(req) {
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.candidates[0].content.parts[0].text) });
-        }
-      } catch (e) {}
-    }
-
-    // 4. ÖNCELİK: OPENROUTER YEDEK
-    if (process.env.OPENROUTER_API_KEY && !hasImage) {
-      try {
-        const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'openrouter/free', temperature: 0.2, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
         }
       } catch (e) {}
     }

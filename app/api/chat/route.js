@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { dahiliHesapMakinesi, tdkSozlukSorgula, webAramasiYap } from './tools';
+import { gorselIncele } from './vision';
 
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 
@@ -23,52 +24,41 @@ export async function POST(req) {
     const hasImage = Boolean(lastMsg?.attachment?.content?.startsWith('data:image/'));
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
-    if (!hasImage) {
-      const hesapSonucu = dahiliHesapMakinesi(userQuestion);
-      if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
+    if (hasImage) {
+      const sonuc = await gorselIncele(lastMsg.attachment.content, userQuestion);
+      if (sonuc.ok) return NextResponse.json({ reply: metinTemizle(sonuc.text) });
+      return NextResponse.json({ reply: sonuc.error }, { status: 500 });
     }
 
-    if (!hasImage && /^(selam+|selamün\s*aleyküm|selamun\s*aleykum|sa|s\.a\.?)[!?. ]*$/i.test(userQuestion)) {
+    const hesapSonucu = dahiliHesapMakinesi(userQuestion);
+    if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
+
+    if (/^(selam+|selamün\s*aleyküm|selamun\s*aleykum|sa|s\.a\.?)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: `Aleykümselam${userName ? ` ${userName}` : ''}, hoş geldin! Size nasıl yardımcı olabilirim?` });
     }
-
-    if (!hasImage && /^(neco+|selam+ neco+|merhaba+ neco+|slm+ neco+)[!?. ]*$/i.test(userQuestion)) {
+    if (/^(neco+|selam+ neco+|merhaba+ neco+|slm+ neco+)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: `Efendim${userName ? ` ${userName}` : ''}, buyurun! Size nasıl yardımcı olabilirim?` });
     }
-
-    if (!hasImage && /(kimsin|kimsn|sen kim|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion)) {
+    if (/(kimsin|kimsn|sen kim|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion)) {
       return NextResponse.json({
         reply: "Ben NECO AI. Türkiye'de Nivoress A.Ş. bünyesindeki Neco Teknoloji tarafından geliştirilen yerli bir yapay zeka asistanıyım. Kurucum ve geliştiricim Necmeddin Ethem Erdoğan'dır."
       });
     }
-
-    const anlamsizMi = !hasImage && (
-      userQuestion.length < 2 ||
-      /^(.)\1+[!?. ]*$/i.test(userQuestion) ||
-      /^[!?.,:;+-/*]+$/.test(userQuestion)
-    );
-    if (anlamsizMi) {
+    if (userQuestion.length < 2 || /^(.)\1+[!?. ]*$/i.test(userQuestion) || /^[!?.,:;+-/*]+$/.test(userQuestion)) {
       return NextResponse.json({ reply: "Buyurun, sizi dinliyorum. Size nasıl yardımcı olabilirim?" });
     }
 
     const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım hatası|yazımını düzelt|noktalama|imla)/i.test(userQuestion);
     const guncelVeriSorusuMu = /(bugün|güncel|haber|dolar|euro|altın|borsa|hava durumu|maç|kaç tl|fiyatı|2025|2026)/i.test(userQuestion);
-
-    const bugun = new Date().toLocaleDateString('tr-TR', {
-      timeZone: 'Europe/Istanbul',
-      day: 'numeric', month: 'long', year: 'numeric', weekday: 'long'
-    });
+    const bugun = new Date().toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
 
     let ekBilgi = '';
-    if (!hasImage && tdkSorusuMu) {
+    if (tdkSorusuMu) {
       const tirnakIci = userQuestion.match(/["'“]([^"'”]+)["'”]/);
       const hedefKelime = tirnakIci ? tirnakIci[1] : userQuestion.replace(/(tdk|göre|kelimesinin|anlamı|nedir|ne demek|nasıl yazılır|\?)/gi, '').trim().split(' ')[0];
       if (hedefKelime && hedefKelime.length > 1) ekBilgi = await tdkSozlukSorgula(hedefKelime);
     }
-
-    if (!ekBilgi && !hasImage && guncelVeriSorusuMu) {
-      ekBilgi = await webAramasiYap(userQuestion);
-    }
+    if (!ekBilgi && guncelVeriSorusuMu) ekBilgi = await webAramasiYap(userQuestion);
 
     const isimNotu = userName ? ` Konuştuğun kullanıcının adı: ${userName} (gerektiğinde adıyla hitap et).` : '';
     const tarzNotu = aiStyle === 'kisa' ? ' Cevaplarını çok kısa ve öz ver.' : (aiStyle === 'detayli' ? ' Cevaplarını kapsamlı ve detaylı açıkla.' : '');
@@ -85,29 +75,12 @@ export async function POST(req) {
       return { role: m.role === 'ai' ? 'assistant' : 'user', content };
     });
 
-    const visionMessages = hasImage ? [
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: `${SYSTEM_PROMPT}\n\nSoru: ${userQuestion || 'Bu görselde ne görüyorsun, detaylıca Türkçe açıkla.'}` },
-          { type: 'image_url', image_url: { url: lastMsg.attachment.content } }
-        ]
-      }
-    ] : null;
-
-    // 1. ÖNCELİK: NVIDIA NIM (Hem Metin Hem Görsel Okuma)
     if (process.env.NVIDIA_API_KEY) {
       try {
-        const nvUrl = coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw==');
-        const res = await fetch(nvUrl, {
+        const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.NVIDIA_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: hasImage ? 'meta/llama-3.2-90b-vision-instruct' : 'meta/llama-3.3-70b-instruct',
-            temperature: 0.2,
-            max_tokens: 1024,
-            messages: hasImage ? visionMessages : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
-          }),
+          body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -116,18 +89,12 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            model: hasImage ? 'meta-llama/llama-4-scout-17b-16e-instruct' : 'llama-3.3-70b-versatile',
-            temperature: 0.2,
-            max_tokens: 1024,
-            messages: hasImage ? visionMessages : [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
-          }),
+          body: JSON.stringify({ model: 'llama-3.3-70b-versatile', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -136,7 +103,6 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: GEMINI 2.5 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
         const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -145,18 +111,12 @@ export async function POST(req) {
         const headers = { 'Content-Type': 'application/json' };
         if (!apiKey.startsWith('AIza')) headers['x-goog-api-key'] = apiKey;
 
-        const parts = [{ text: userQuestion || 'Bu görseli Türkçe incele.' }];
-        if (hasImage) {
-          const base64Data = lastMsg.attachment.content.split(',')[1];
-          parts.push({ inline_data: { mime_type: 'image/jpeg', data: base64Data } });
-        }
-
         const res = await fetch(url, {
           method: 'POST',
           headers,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: hasImage ? [{ role: 'user', parts }] : formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            contents: formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
             generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
           }),
         });

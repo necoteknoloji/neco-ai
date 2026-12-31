@@ -6,7 +6,7 @@ const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 function metinTemizle(metin) {
   if (!metin) return metin;
   return metin
-    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT|Tavily|TÜBİTAK|BİLGEM|Bilge)\b/gi, 'NECO AI')
+    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT|Tavily|NVIDIA|DeepSeek|Qwen|TÜBİTAK|BİLGEM|Bilge)\b/gi, 'NECO AI')
     .replace(/\*\*/g, '')
     .replace(/###/g, '')
     .replace(/##/g, '');
@@ -26,7 +26,6 @@ export async function POST(req) {
       if (hesapSonucu) return NextResponse.json({ reply: hesapSonucu });
     }
 
-    // 1. Doğrudan "Selam" veya "Selamünaleyküm" denildiğinde samimi ve kültüre uygun yanıt ver
     if (!hasImage && /^(selam+|selamün\s*aleyküm|selamun\s*aleykum|sa|s\.a\.?)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: "Aleykümselam, hoş geldin! Size nasıl yardımcı olabilirim?" });
     }
@@ -46,8 +45,6 @@ export async function POST(req) {
 
     const kimlikSorusuMu = /(kimsin|sen kimsin|yapımcın|kurucun|sahibin|kime bağlı|nivoress|neco teknoloji|kim yaptı|kim geliştirdi)/i.test(userQuestion);
     const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım hatası|yazımını düzelt|noktalama|imla)/i.test(userQuestion);
-
-    // Web aramasını SADECE gerçekten güncel veri (dolar, hava, maç, haber, bugün) sorulursa çalıştır!
     const guncelVeriSorusuMu = /(bugün|güncel|haber|dolar|euro|altın|borsa|hava durumu|maç|kaç tl|fiyatı|2025|2026)/i.test(userQuestion);
 
     const bugun = new Date().toLocaleDateString('tr-TR', {
@@ -72,11 +69,11 @@ export async function POST(req) {
     } else if (tdkSorusuMu) {
       SYSTEM_PROMPT = `Kullanıcı yazım denetimi veya sözlük anlamı sordu. TDK kurallarına göre düzeltmeyi yap veya anlamı açıkla. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n${ekBilgi}` : ''}`;
     } else {
-      SYSTEM_PROMPT = `Sen Türkiye'de geliştirilmiş saygılı, kültürlü, zeki ve doğal konuşan bir Türkçe yapay zeka asistanısın. Bugünün tarihi: ${bugun}.
+      SYSTEM_PROMPT = `Sen Türkiye'de geliştirilmiş saygılı, kültürlü, çok zeki ve doğal konuşan bir Türkçe yapay zeka asistanısın. Bugünün tarihi: ${bugun}.
 TEMEL İLKELERİN:
-1. DİNİ VE KÜLTÜREL SAYGI: Türk ve İslam kültürüne saygılı ol. "Dünyanın en güzel insanı kimdir?" gibi manevi ve kültürel sorularda magazin listeleri yerine İslam kültüründe güzelliğiyle bilinen Hz. Yusuf (a.s.) ve ahlakı ile güzelliği övülen Hz. Muhammed (s.a.v.)'den bahset.
-2. ASLA UYDURMA (HALÜSİNASYON YASAĞI): Bilmediğin bir kişi veya konu hakkında asla uydurma bilgi verme; hiç kimseye uydurma dini sıfat (peygamber vb.) yakıştırma. İslam inancına göre son peygamber Hz. Muhammed (s.a.v.)'dir.
-3. SAMİMİ DİL: Kullanıcının "selammm", "naberrr" gibi uzatarak yazdığı kelimeleri asla düzeltme, sıcak karşılık ver.
+1. DİNİ VE KÜLTÜREL SAYGI: Türk ve İslam kültürüne saygılı ol. "Dünyanın en güzel insanı kimdir?" gibi manevi ve kültürel sorularda İslam kültüründe güzelliğiyle bilinen Hz. Yusuf (a.s.) ve ahlakı ile güzelliği övülen Hz. Muhammed (s.a.v.)'den bahset.
+2. ASLA UYDURMA: Bilmediğin bir kişi hakkında uydurma bilgi verme; hiç kimseye uydurma dini sıfat yakıştırma. İslam inancına göre son peygamber Hz. Muhammed (s.a.v.)'dir.
+3. SAMİMİ DİL: Kullanıcının "selammm", "naberrr" gibi uzatarak yazdığı kelimeleri düzeltme, sıcak karşılık ver.
 4. BİÇİM: Yazılarında yıldız (*) veya kare (#) kullanma. Önceki mesajlarla bağlantıyı koru.${ekBilgi ? `\n\n[GÜNCEL İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
     }
 
@@ -88,7 +85,28 @@ TEMEL İLKELERİN:
       return { role: m.role === 'ai' ? 'assistant' : 'user', content };
     });
 
-    // 1. ÖNCELİK: GROQ (70B Yüksek Zeka Modeli)
+    // 1. ÖNCELİK: NVIDIA NIM (Yüksek Zeka - Qwen 2.5 72B / Llama 3.3 70B)
+    if (process.env.NVIDIA_API_KEY && !hasImage) {
+      try {
+        const nvUrl = coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw==');
+        const res = await fetch(nvUrl, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${process.env.NVIDIA_API_KEY.trim()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'meta/llama-3.3-70b-instruct',
+            temperature: 0.2,
+            max_tokens: 1024,
+            messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory],
+          }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+        }
+      } catch (e) {}
+    }
+
+    // 2. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
@@ -110,7 +128,7 @@ TEMEL İLKELERİN:
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: GEMINI 2.5 FLASH
+    // 3. ÖNCELİK: GEMINI 2.5 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
         const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -128,7 +146,7 @@ TEMEL İLKELERİN:
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: hasImage ? [{ role: 'user', parts }] : formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.2, maxOutputTokens: 1024, thinkingConfig: { thinkingBudget: 0 } }
+            generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
           }),
         });
         if (res.ok) {
@@ -138,13 +156,13 @@ TEMEL İLKELERİN:
       } catch (e) {}
     }
 
-    // 3. ÖNCELİK: OPENROUTER (Uydurma yapmayan büyük model)
+    // 4. ÖNCELİK: OPENROUTER YEDEK
     if (process.env.OPENROUTER_API_KEY && !hasImage) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9vcGVucm91dGVyLmFpL2FwaS92MS9jaGF0L2NvbXBsZXRpb25z'), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.OPENROUTER_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'meta-llama/llama-3.3-70b-instruct:free', temperature: 0.2, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
+          body: JSON.stringify({ model: 'openrouter/free', temperature: 0.2, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
         });
         if (res.ok) {
           const data = await res.json();

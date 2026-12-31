@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 
 async function genisAciSahneTarifi(turkceMetin) {
-  const sistemKurali = `Convert the Turkish image request into a vivid, literal English image generation prompt.
-RULES:
-1. Always frame as a "medium wide shot, full upper body visible" so hands and held objects are clearly shown (never a tight face close-up).
-2. Explicitly describe every action and object (e.g., if drinking tea, write "holding a steaming glass cup of tea in its paws/hands").
-3. Output ONLY the English prompt sentence, nothing else.`;
+  const sistemKurali = `Convert the Turkish image request into a vivid, literal English image generation prompt. Frame as a medium wide shot. Output ONLY the English prompt sentence.`;
 
   if (process.env.GEMINI_API_KEY) {
     try {
@@ -25,7 +22,6 @@ RULES:
           generationConfig: { temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }
         }),
       });
-
       if (res.ok) {
         const data = await res.json();
         const ceviri = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
@@ -33,32 +29,6 @@ RULES:
       }
     } catch (e) {}
   }
-
-  if (process.env.GROQ_API_KEY) {
-    try {
-      const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
-          temperature: 0.2,
-          messages: [
-            { role: 'system', content: sistemKurali },
-            { role: 'user', content: turkceMetin }
-          ],
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const ceviri = data.choices[0].message.content.trim();
-        if (ceviri && ceviri.length > 3) return ceviri.replace(/^["']|["']$/g, '');
-      }
-    } catch (e) {}
-  }
-
   return turkceMetin;
 }
 
@@ -79,20 +49,35 @@ export async function POST(req) {
 
     const res = await fetch(cfUrl, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${cfToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        prompt: `${englishPrompt}, cinematic lighting, ultra detailed, sharp focus, 8k`,
-        steps: 8
-      }),
+      headers: { 'Authorization': `Bearer ${cfToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: `${englishPrompt}, ultra detailed, 8k`, steps: 6 }),
     });
 
     if (res.ok) {
       const data = await res.json();
-      if (data?.result?.image) {
-        return NextResponse.json({ image: `data:image/jpeg;base64,${data.result.image}` });
+      const base64Str = data?.result?.image;
+      if (base64Str) {
+        // Görseli Supabase Storage'a yükle ve kalıcı link üret
+        const sbUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+        const sbKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+        if (sbUrl && sbKey) {
+          try {
+            const supabase = createClient(sbUrl, sbKey);
+            const buffer = Buffer.from(base64Str, 'base64');
+            const fileName = `neco_${Date.now()}_${Math.floor(Math.random() * 1000)}.jpg`;
+            const { error: uploadErr } = await supabase.storage
+              .from('images')
+              .upload(fileName, buffer, { contentType: 'image/jpeg', upsert: false });
+
+            if (!uploadErr) {
+              const { data: pub } = supabase.storage.from('images').getPublicUrl(fileName);
+              if (pub?.publicUrl) {
+                return NextResponse.json({ image: pub.publicUrl });
+              }
+            }
+          } catch (e) {}
+        }
+        return NextResponse.json({ image: `data:image/jpeg;base64,${base64Str}` });
       }
     }
 
@@ -101,3 +86,4 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Görsel oluşturma hatası.' }, { status: 500 });
   }
 }
+

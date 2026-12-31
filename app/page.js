@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import Sidebar from './Sidebar';
 import AuthModal from './AuthModal';
 import ChatArea from './ChatArea';
+import { belirleDurumMetni, dosyaOkuVeSikistir } from './helpers';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -11,6 +12,7 @@ const supabase = supabaseUrl && supabaseAnonKey ? createClient(supabaseUrl, supa
 
 export default function Home() {
   const [theme, setTheme] = useState('dark');
+  const [aiStyle, setAiStyle] = useState('dogal');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeView, setActiveView] = useState('chat');
@@ -37,13 +39,11 @@ export default function Home() {
 
   useEffect(() => {
     if (!supabase) { loadGuestChats(); return; }
-
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSessionUser(session?.user ?? null);
       if (session?.user) fetchUserChats(session.user.id);
       else loadGuestChats();
     });
-
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
       setSessionUser(session?.user ?? null);
       if (session?.user) fetchUserChats(session.user.id);
@@ -71,6 +71,13 @@ export default function Home() {
 
   const handleNewChat = () => { setCurrentChatId(null); setActiveView('chat'); setAttachment(null); };
 
+  const handleClearChats = async () => {
+    setChats([]);
+    setCurrentChatId(null);
+    if (!sessionUser) localStorage.removeItem('neco_guest_chats_v2');
+    else if (supabase) try { await supabase.from('chats').delete().eq('user_id', sessionUser.id); } catch {}
+  };
+
   const handleDeleteChat = async (id, e) => {
     e.stopPropagation();
     setChats(prev => prev.filter(c => c.id !== id));
@@ -84,34 +91,20 @@ export default function Home() {
   };
 
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const reader = new FileReader();
-    if (file.type.startsWith('image/')) {
-      reader.onload = () => setAttachment({ name: file.name, type: file.type, content: reader.result });
-      reader.readAsDataURL(file);
-    } else {
-      reader.onload = () => setAttachment({ name: file.name, type: file.type || 'text/plain', content: reader.result.slice(0, 8000) });
-      reader.readAsText(file);
-    }
+    dosyaOkuVeSikistir(e.target.files[0], (dosya) => setAttachment(dosya));
     e.target.value = '';
   };
 
-  const belirleDurumMetni = (metin) => {
-    if (imageMode) return 'Osta Banana 🍌 ile Görsel Oluşturuluyor...';
-    if (/[0-9]\s*[+\-*/x×÷^%]\s*[0-9]|hesapla|karekök|yüzde/i.test(metin)) return 'Hesaplanıyor...';
-    if (/bugün|güncel|haber|dolar|altın|euro|hava|maç|kaç tl|kimdir|nedir|nerede/i.test(metin)) return "Web'de Aranıyor...";
-    return 'Neco Düşünüyor...';
-  };
-
   const sunucudanYanitAl = async (targetChatId, mesajListesi, gorselMi, metin) => {
-    setLoadingText(belirleDurumMetni(metin));
+    setLoadingText(belirleDurumMetni(metin, gorselMi));
     setLoading(true);
     let aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' };
 
     try {
       const url = gorselMi ? '/api/image' : '/api/chat';
-      const payload = gorselMi ? { prompt: metin } : { messages: mesajListesi };
+      const payload = gorselMi
+        ? { prompt: metin }
+        : { messages: mesajListesi, userName: sessionUser ? displayName : '', aiStyle };
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await res.json();
       if (gorselMi) aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
@@ -181,7 +174,7 @@ export default function Home() {
     <div style={{ display: 'flex', height: '100dvh', width: '100vw', backgroundColor: theme === 'light' ? '#f8fafc' : '#030712', color: theme === 'light' ? '#0f172a' : '#fff', overflow: 'hidden' }}>
       <Sidebar theme={theme} toggleTheme={toggleTheme} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
       <ChatArea theme={theme} setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} handleRegenerate={handleRegenerate} setImageMode={setImageMode} />
-      {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} onClose={() => setShowAuthModal(false)} />}
+      {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} aiStyle={aiStyle} setAiStyle={setAiStyle} onClearChats={handleClearChats} onClose={() => setShowAuthModal(false)} />}
     </div>
   );
 }

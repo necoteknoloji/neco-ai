@@ -13,12 +13,12 @@ export function dosyaOkuVeSikistir(file, onDone) {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        const maxW = 800;
+        const maxW = 512;
         const scale = img.width > maxW ? maxW / img.width : 1;
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-        onDone({ name: file.name, type: 'image/jpeg', content: canvas.toDataURL('image/jpeg', 0.78) });
+        onDone({ name: file.name, type: 'image/jpeg', content: canvas.toDataURL('image/jpeg', 0.7) });
       };
       img.src = ev.target.result;
     };

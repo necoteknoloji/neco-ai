@@ -14,6 +14,7 @@ export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeView, setActiveView] = useState('chat');
   const [chats, setChats] = useState([]);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [currentChatId, setCurrentChatId] = useState(null);
   const [input, setInput] = useState('');
   const [imageMode, setImageMode] = useState(false);
@@ -23,14 +24,15 @@ export default function Home() {
   const [sessionUser, setSessionUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
-  useEffect(() => {
-    const loadGuestChats = () => {
-      try {
-        const saved = localStorage.getItem('neco_guest_chats');
-        if (saved) setChats(JSON.parse(saved));
-      } catch {}
-    };
+  const loadGuestChats = () => {
+    try {
+      const saved = localStorage.getItem('neco_guest_chats_v2');
+      setChats(saved ? JSON.parse(saved) : []);
+    } catch { setChats([]); }
+    setIsLoaded(true);
+  };
 
+  useEffect(() => {
     if (!supabase) { loadGuestChats(); return; }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -47,17 +49,17 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, []);
 
-  // Misafir sohbetlerini tarayıcı hafızasında otomatik koru
   useEffect(() => {
-    if (!sessionUser) {
-      try { localStorage.setItem('neco_guest_chats', JSON.stringify(chats)); } catch {}
+    if (isLoaded && !sessionUser) {
+      try { localStorage.setItem('neco_guest_chats_v2', JSON.stringify(chats)); } catch {}
     }
-  }, [chats, sessionUser]);
+  }, [chats, sessionUser, isLoaded]);
 
   const fetchUserChats = async (userId) => {
     if (!supabase) return;
     const { data } = await supabase.from('chats').select('*').eq('user_id', userId).order('created_at', { ascending: false });
     if (data) setChats(data);
+    setIsLoaded(true);
   };
 
   const currentChat = chats.find(c => c.id === currentChatId);
@@ -118,7 +120,8 @@ export default function Home() {
 
     if (supabase && sessionUser && targetChatId) {
       try {
-        const dbMessages = finalMessages.map(m => m.image ? { role: m.role, text: m.text } : m);
+        // Görsel kalıcı Supabase URL olduğu için artık veritabanına da tam olarak kaydedilir!
+        const dbMessages = finalMessages.map(m => (m.image && m.image.startsWith('data:')) ? { role: m.role, text: m.text } : m);
         await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
       } catch {}
     }
@@ -180,3 +183,4 @@ export default function Home() {
     </div>
   );
 }
+

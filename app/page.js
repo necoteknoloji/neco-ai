@@ -27,7 +27,28 @@ export default function Home() {
   const [sessionUser, setSessionUser] = useState(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
 
-  const toggleTheme = () => setTheme(prev => (prev === 'dark' ? 'light' : 'dark'));
+  // Sayfa açıldığında kayıtlı tema ve cevap tarzı tercihini yükle
+  useEffect(() => {
+    try {
+      const savedTheme = localStorage.getItem('neco_theme');
+      if (savedTheme === 'light' || savedTheme === 'dark') setTheme(savedTheme);
+      const savedStyle = localStorage.getItem('neco_ai_style');
+      if (savedStyle) setAiStyle(savedStyle);
+    } catch {}
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme(prev => {
+      const next = prev === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem('neco_theme', next); } catch {}
+      return next;
+    });
+  };
+
+  const changeAiStyle = (newStyle) => {
+    setAiStyle(newStyle);
+    try { localStorage.setItem('neco_ai_style', newStyle); } catch {}
+  };
 
   const loadGuestChats = () => {
     try {
@@ -174,7 +195,7 @@ export default function Home() {
     <div style={{ display: 'flex', height: '100dvh', width: '100vw', backgroundColor: theme === 'light' ? '#f8fafc' : '#030712', color: theme === 'light' ? '#0f172a' : '#fff', overflow: 'hidden' }}>
       <Sidebar theme={theme} toggleTheme={toggleTheme} sidebarOpen={sidebarOpen} setSidebarOpen={setSidebarOpen} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} activeView={activeView} setActiveView={setActiveView} chats={chats} currentChatId={currentChatId} setCurrentChatId={setCurrentChatId} handleNewChat={handleNewChat} handleDeleteChat={handleDeleteChat} handleRenameChat={handleRenameChat} sessionUser={sessionUser} displayName={displayName} onOpenAuth={() => setShowAuthModal(true)} />
       <ChatArea theme={theme} setMobileOpen={setMobileOpen} activeView={activeView} currentChat={currentChat} allLibraryImages={allLibraryImages} displayName={displayName} loading={loading} loadingText={loadingText} imageMode={imageMode} input={input} setInput={setInput} attachment={attachment} setAttachment={setAttachment} handleFileChange={handleFileChange} handleSend={handleSend} handleRegenerate={handleRegenerate} setImageMode={setImageMode} />
-      {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} aiStyle={aiStyle} setAiStyle={setAiStyle} onClearChats={handleClearChats} onClose={() => setShowAuthModal(false)} />}
+      {showAuthModal && <AuthModal supabase={supabase} sessionUser={sessionUser} displayName={displayName} aiStyle={aiStyle} setAiStyle={changeAiStyle} onClearChats={handleClearChats} onClose={() => setShowAuthModal(false)} />}
     </div>
   );
 }

@@ -48,7 +48,8 @@ export default function LiveChatModal({ userName, aiMode, onClose }) {
           messages: historyRef.current.slice(-8),
           userName: userName !== 'Misafir' ? userName : '',
           aiStyle: 'kisa',
-          aiMode
+          aiMode,
+          isLive: true
         }),
       });
       const data = await res.json();

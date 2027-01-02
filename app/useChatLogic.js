@@ -11,6 +11,7 @@ export function useChatLogic() {
   const [theme, setTheme] = useState('dark');
   const [aiStyle, setAiStyle] = useState('dogal');
   const [aiMode, setAiMode] = useState('genel');
+  const [userMemory, setUserMemory] = useState('');
   const [chats, setChats] = useState([]);
   const [isLoaded, setIsLoaded] = useState(false);
   const [currentChatId, setCurrentChatId] = useState(null);
@@ -30,6 +31,8 @@ export function useChatLogic() {
       if (s) setAiStyle(s);
       const m = localStorage.getItem('neco_ai_mode');
       if (m) setAiMode(m);
+      const mem = localStorage.getItem('neco_user_memory');
+      if (mem) setUserMemory(mem);
     } catch {}
   }, []);
 
@@ -37,9 +40,7 @@ export function useChatLogic() {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setCurrentChatId(null);
-        setActiveView('chat');
-        setAttachment(null);
+        setCurrentChatId(null); setActiveView('chat'); setAttachment(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -54,6 +55,7 @@ export function useChatLogic() {
 
   const changeAiStyle = (s) => { setAiStyle(s); try { localStorage.setItem('neco_ai_style', s); } catch {} };
   const changeAiMode = (m) => { setAiMode(m); try { localStorage.setItem('neco_ai_mode', m); } catch {} };
+  const changeUserMemory = (mem) => { setUserMemory(mem); try { localStorage.setItem('neco_user_memory', mem); } catch {} };
 
   const loadGuestChats = () => {
     try {
@@ -97,11 +99,7 @@ export function useChatLogic() {
   const displayName = sessionUser?.user_metadata?.full_name || sessionUser?.email?.split('@')[0] || 'Misafir';
 
   const handleNewChat = () => { setCurrentChatId(null); setActiveView('chat'); setAttachment(null); };
-
-  const handleTogglePin = (id, e) => {
-    e.stopPropagation();
-    setChats(p => p.map(c => c.id === id ? { ...c, pinned: !c.pinned } : c));
-  };
+  const handleTogglePin = (id, e) => { e.stopPropagation(); setChats(p => p.map(c => c.id === id ? { ...c, pinned: !c.pinned } : c)); };
 
   const handleClearChats = async () => {
     setChats([]); setCurrentChatId(null);
@@ -126,24 +124,6 @@ export function useChatLogic() {
     e.target.value = '';
   };
 
-  // Kelime kelime canlı akış animasyonu
-  const kelimeKelimeYazdir = (targetChatId, mesajListesi, tamMetin) => {
-    return new Promise((resolve) => {
-      const kelimeler = (tamMetin || '').split(' ');
-      let idx = 0;
-      const adim = kelimeler.length > 80 ? 3 : 1;
-      const timer = setInterval(() => {
-        idx += adim;
-        const parca = kelimeler.slice(0, idx).join(' ');
-        setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, { role: 'ai', text: parca }] } : c));
-        if (idx >= kelimeler.length) {
-          clearInterval(timer);
-          resolve();
-        }
-      }, 28);
-    });
-  };
-
   const sunucudanYanitAl = async (targetChatId, mesajListesi, gorselMi, metin) => {
     setLoadingText(belirleDurumMetni(metin, gorselMi));
     setLoading(true);
@@ -151,23 +131,50 @@ export function useChatLogic() {
 
     try {
       const url = gorselMi ? '/api/image' : '/api/chat';
-      const payload = gorselMi ? { prompt: metin } : { messages: mesajListesi, userName: sessionUser ? displayName : '', aiStyle, aiMode };
+      const payload = gorselMi
+        ? { prompt: metin }
+        : { messages: mesajListesi, userName: sessionUser ? displayName : '', userMemory, aiStyle, aiMode, stream: true };
+
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const data = await res.json();
-      if (gorselMi) {
-        aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
+      const contentType = res.headers.get('content-type') || '';
+
+      if (!gorselMi && contentType.includes('text/event-stream') && res.body) {
+        setLoading(false);
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let birikenMetin = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const parca = decoder.decode(value, { stream: true });
+          const satirlar = parca.split('\n');
+          for (const satir of satirlar) {
+            if (satir.startsWith('data: ') && satir !== 'data: [DONE]') {
+              try {
+                const json = JSON.parse(satir.slice(6));
+                const token = json?.choices?.[0]?.delta?.content || '';
+                if (token) {
+                  birikenMetin += token;
+                  const temiz = birikenMetin.replace(/\*\*/g, '').replace(/###/g, '').replace(/##/g, '');
+                  setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, { role: 'ai', text: temiz }] } : c));
+                }
+              } catch {}
+            }
+          }
+        }
+        aiMsg = { role: 'ai', text: birikenMetin.replace(/\*\*/g, '').replace(/###/g, '').replace(/##/g, '') || 'Yanıt alınamadı.' };
       } else {
-        aiMsg = { role: 'ai', text: data.reply || 'Yanıt alınamadı.' };
+        const data = await res.json();
+        setLoading(false);
+        if (gorselMi) {
+          aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
+        } else {
+          aiMsg = { role: 'ai', text: data.reply || 'Yanıt alınamadı.' };
+        }
+        setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, aiMsg] } : c));
       }
-    } catch {}
-
-    setLoading(false);
-
-    if (!gorselMi && aiMsg.text) {
-      await kelimeKelimeYazdir(targetChatId, mesajListesi, aiMsg.text);
-    } else {
-      setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, aiMsg] } : c));
-    }
+    } catch { setLoading(false); }
 
     const finalMessages = [...mesajListesi, aiMsg];
     if (supabase && sessionUser && targetChatId) {
@@ -216,25 +223,23 @@ export function useChatLogic() {
     const msgs = currentChat.messages || [];
     if (msgs.length < 2) return;
     const trimmed = msgs[msgs.length - 1].role === 'ai' ? msgs.slice(0, -1) : msgs;
-    const lastUserText = trimmed[trimmed.length - 1]?.text || '';
-    setChats(p => p.map(c => c.id === currentChat.id ? { ...c, messages: trimmed } : c));
-    await sunucudanYanitAl(currentChat.id, trimmed, false, lastUserText);
-  };
-
-  const handleExportChat = () => {
-    if (!currentChat) return;
-    const icerik = (currentChat.messages || []).map(m => `${m.role === 'user' ? displayName : 'NECO AI'}:\n${m.text || '[Görsel]'}`).join('\n\n---\n\n');
-    const blob = new Blob([icerik], { type: 'text/plain;charset=utf-8' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${currentChat.title || 'neco-ai-sohbet'}.txt`;
-    a.click();
-  };
-
-  return {
-    theme, toggleTheme, aiStyle, changeAiStyle, aiMode, changeAiMode,
-    chats: sortedChats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
-    input, setInput, imageMode, setImageMode, loading, loadingText,attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
+    const lastUserText = trimmed[trimmed.length - 1]?.text || '';setChats(p => p.map(c => c.id === currentChat.id ? { ...c, messages: trimmed } : c));
+await sunucudanYanitAl(currentChat.id, trimmed, false, lastUserText);
+};
+const handleExportChat = () => {
+if (!currentChat) return;
+const icerik = (currentChat.messages || []).map(m => ${m.role === 'user' ? displayName : 'NECO AI'}:\n${m.text || '[Görsel]'}).join('\n\n---\n\n');
+const blob = new Blob([icerik], { type: 'text/plain;charset=utf-8' });
+const a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = ${currentChat.title || 'neco-ai-sohbet'}.txt;
+a.click();
+};
+return {
+theme, toggleTheme, aiStyle, changeAiStyle, aiMode, changeAiMode, userMemory, changeUserMemory,
+chats: sortedChats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
+input, setInput, imageMode, setImageMode, loading, loadingText,
+attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
 handleNewChat, handleTogglePin, handleClearChats, handleDeleteChat, handleRenameChat,
 handleFileChange, handleSend, handleRegenerate, handleExportChat
 };

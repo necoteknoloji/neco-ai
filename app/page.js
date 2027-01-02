@@ -19,7 +19,8 @@ export default function Home() {
         mobileOpen={mobileOpen} setMobileOpen={setMobileOpen}
         activeView={logic.activeView} setActiveView={logic.setActiveView}
         chats={logic.chats} currentChatId={logic.currentChatId} setCurrentChatId={logic.setCurrentChatId}
-        handleNewChat={logic.handleNewChat} handleDeleteChat={logic.handleDeleteChat} handleRenameChat={logic.handleRenameChat}
+        handleNewChat={logic.handleNewChat} handleTogglePin={logic.handleTogglePin}
+        handleDeleteChat={logic.handleDeleteChat} handleRenameChat={logic.handleRenameChat}
         sessionUser={logic.sessionUser} displayName={logic.displayName} onOpenAuth={() => setShowAuthModal(true)}
       />
       <ChatArea

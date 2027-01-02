@@ -33,7 +33,6 @@ export function useChatLogic() {
     } catch {}
   }, []);
 
-  // Ctrl+K veya Cmd+K ile anında yeni sohbet açma kısayolu
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -127,6 +126,24 @@ export function useChatLogic() {
     e.target.value = '';
   };
 
+  // Kelime kelime canlı akış animasyonu
+  const kelimeKelimeYazdir = (targetChatId, mesajListesi, tamMetin) => {
+    return new Promise((resolve) => {
+      const kelimeler = (tamMetin || '').split(' ');
+      let idx = 0;
+      const adim = kelimeler.length > 80 ? 3 : 1;
+      const timer = setInterval(() => {
+        idx += adim;
+        const parca = kelimeler.slice(0, idx).join(' ');
+        setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, { role: 'ai', text: parca }] } : c));
+        if (idx >= kelimeler.length) {
+          clearInterval(timer);
+          resolve();
+        }
+      }, 28);
+    });
+  };
+
   const sunucudanYanitAl = async (targetChatId, mesajListesi, gorselMi, metin) => {
     setLoadingText(belirleDurumMetni(metin, gorselMi));
     setLoading(true);
@@ -137,19 +154,28 @@ export function useChatLogic() {
       const payload = gorselMi ? { prompt: metin } : { messages: mesajListesi, userName: sessionUser ? displayName : '', aiStyle, aiMode };
       const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
       const data = await res.json();
-      if (gorselMi) aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
-      else aiMsg = { role: 'ai', text: data.reply };
+      if (gorselMi) {
+        aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
+      } else {
+        aiMsg = { role: 'ai', text: data.reply || 'Yanıt alınamadı.' };
+      }
     } catch {}
 
+    setLoading(false);
+
+    if (!gorselMi && aiMsg.text) {
+      await kelimeKelimeYazdir(targetChatId, mesajListesi, aiMsg.text);
+    } else {
+      setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, aiMsg] } : c));
+    }
+
     const finalMessages = [...mesajListesi, aiMsg];
-    setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: finalMessages } : c));
     if (supabase && sessionUser && targetChatId) {
       try {
         const dbMessages = finalMessages.map(m => (m.image && m.image.startsWith('data:')) ? { role: m.role, text: m.text } : m);
         await supabase.from('chats').update({ messages: dbMessages }).eq('id', targetChatId);
       } catch {}
     }
-    setLoading(false);
   };
 
   const handleSend = async (e) => {
@@ -208,9 +234,8 @@ export function useChatLogic() {
   return {
     theme, toggleTheme, aiStyle, changeAiStyle, aiMode, changeAiMode,
     chats: sortedChats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
-    input, setInput, imageMode, setImageMode, loading, loadingText,
-    attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
-    handleNewChat, handleTogglePin, handleClearChats, handleDeleteChat, handleRenameChat,
-    handleFileChange, handleSend, handleRegenerate, handleExportChat
-  };
+    input, setInput, imageMode, setImageMode, loading, loadingText,attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
+handleNewChat, handleTogglePin, handleClearChats, handleDeleteChat, handleRenameChat,
+handleFileChange, handleSend, handleRegenerate, handleExportChat
+};
 }

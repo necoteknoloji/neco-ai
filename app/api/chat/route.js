@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { dahiliHesapMakinesi, tdkSozlukSorgula, webAramasiYap } from './tools';
 import { gorselIncele } from './vision';
 import { yanitUret } from './llm';
+import { dunyaSaatiSorgula, anlikZamanOzeti } from './worldClock';
 
 const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 const istekKaydi = new Map();
@@ -55,12 +56,10 @@ export async function POST(req) {
       if (sonuc.ok) return NextResponse.json({ reply: metinTemizle(sonuc.text) });
     }
 
-    const simdi = new Date();
-    const turkiyeSaati = simdi.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
-    const bugun = simdi.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
-
-    if (/^(saat kaç|saat kac|şu an saat kaç|su an saat kac|saati söyle|bugün ayın kaçı|bugün günlerden ne|tarih ne)[!?. ]*$/i.test(userQuestion)) {
-      return NextResponse.json({ reply: `Şu an Türkiye saati ile ${turkiyeSaati}, tarih ise ${bugun}.` });
+    // Şehir şehir / ülke ülke kesin dünya saati kontrolü
+    const saatYaniti = dunyaSaatiSorgula(userQuestion);
+    if (saatYaniti) {
+      return NextResponse.json({ reply: saatYaniti });
     }
 
     if (!isLive && /(alo+|beni duyuyor|sesim geliyor|duyuyor musun|sesimi duyuyor|sesim geliyo)/i.test(userQuestion)) {
@@ -115,13 +114,15 @@ export async function POST(req) {
       ? ' Şu an NECO Live Chat (sesli konuşma) modundasın, kullanıcıyı duyabiliyorsun.'
       : ' Şu an yazılı sohbet modundasın; kullanıcı seni duyup duymadığını sorarsa sadece şunu söyle: "Hayır duymuyorum. Duymam için Live Modu\'na geçmeniz gerekiyor, ama isterseniz sizi duymadan yazılı olarak devam edebiliriz."';
 
+    const zamanBilgisi = anlikZamanOzeti();
+
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
-      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Tarih: ${bugun}, Türkiye saati: ${turkiyeSaati}.${modDurumu}${modNotlari[aiMode] || ''}${isimNotu}${hafizaNotu}${tarzNotu}
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Anlık Dünya Saatleri: ${zamanBilgisi}.${modDurumu}${modNotlari[aiMode] || ''}${isimNotu}${hafizaNotu}${tarzNotu}
 DİL VE DOĞRULUK KURALLARI:
-- Sadece arı, akıcı ve kusursuz Türkçe kullan; cümlelerin içine asla İngilizce kelime (örneğin surrounding vb.) karıştırma.
+- Sadece arı, akıcı ve kusursuz Türkçe kullan; cümlelerin içine asla İngilizce kelime karıştırma.
 - Aynı giriş kalıplarını ve cümleleri tekrar etme.
-- Coğrafi, bilimsel ve tarihsel bilgileri (örneğin Sivas'ın İç Anadolu Bölgesi'nde olduğu gibi) kesin doğrulukla yaz; uydurma bilgi verme.
+- Coğrafi, bilimsel ve tarihsel bilgileri kesin doğrulukla yaz; uydurma bilgi verme.
 - Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
     const cleanHistory = [];
@@ -139,7 +140,6 @@ DİL VE DOĞRULUK KURALLARI:
       }
     }
 
-    // GERÇEK AKIŞLI YAZIM (STREAMING) DESTEĞİ
     if (wantStream && process.env.NVIDIA_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
@@ -169,3 +169,4 @@ DİL VE DOĞRULUK KURALLARI:
     return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
   }
 }
+

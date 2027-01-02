@@ -6,7 +6,7 @@ export default function LandingNavbar({ activePage }) {
     <header style={{
       width: '100%',
       backgroundColor: '#020617',
-      padding: '12px 20px',
+      padding: '10px 20px',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -15,18 +15,18 @@ export default function LandingNavbar({ activePage }) {
       top: 0,
       zIndex: 50
     }}>
-      <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
+      <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
         <img src="/icon.png" alt="NECO AI" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
-        <span style={{ color: '#fff', fontWeight: '800', fontSize: '20px', letterSpacing: '2px' }}>NECO ΛI</span>
+        <img src="/wordmark.png" alt="NECO AI" style={{ height: '44px', width: '130px', objectFit: 'cover', mixBlendMode: 'screen' }} />
       </Link>
 
-      <nav style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+      <nav style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
         <Link href="/indir" style={{
           color: '#fff',
           textDecoration: 'none',
           fontWeight: '800',
           fontSize: '13px',
-          padding: '7px 16px',
+          padding: '7px 15px',
           borderRadius: '999px',
           border: activePage === 'indir' ? '2px solid #ffffff' : '2px solid transparent'
         }}>
@@ -38,7 +38,7 @@ export default function LandingNavbar({ activePage }) {
           textDecoration: 'none',
           fontWeight: '800',
           fontSize: '13px',
-          padding: '7px 16px',
+          padding: '7px 15px',
           borderRadius: '999px',
           border: activePage === 'hakkimizda' ? '2px solid #ffffff' : '2px solid transparent'
         }}>

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { IconCopy, IconCheck, IconDownload, IconPaperclip, IconRefresh } from './Icons';
+import { IconCopy, IconCheck, IconDownload, IconPaperclip, IconRefresh, IconVolume } from './Icons';
 
 const CodeBlock = ({ lang, code }) => {
   const [copied, setCopied] = useState(false);
@@ -26,7 +26,23 @@ const CodeBlock = ({ lang, code }) => {
 };
 
 export default function MessageView({ theme, m, index, isLast, loading, copiedMsgIdx, onCopyMessage, onRegenerate }) {
+  const [speaking, setSpeaking] = useState(false);
   const isLight = theme === 'light';
+
+  const toggleSpeak = (text) => {
+    if (typeof window === 'undefined' || !window.speechSynthesis) return;
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'tr-TR';
+    utter.onend = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utter);
+  };
 
   if (m.role === 'user') {
     return (
@@ -75,10 +91,14 @@ export default function MessageView({ theme, m, index, isLast, loading, copiedMs
           </div>
         )}
         {m.text && !m.image && (
-          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
             <button type="button" onClick={() => onCopyMessage(m.text, index)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: copiedMsgIdx === index ? '#16a34a' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
               {copiedMsgIdx === index ? <IconCheck /> : <IconCopy />}
               <span>{copiedMsgIdx === index ? 'Kopyalandı' : 'Cevabı Kopyala'}</span>
+            </button>
+            <button type="button" onClick={() => toggleSpeak(m.text)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: speaking ? '#38bdf8' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+              <IconVolume />
+              <span>{speaking ? 'Durdur' : 'Sesli Dinle'}</span>
             </button>
             {isLast && !loading && (
               <button type="button" onClick={onRegenerate} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>

@@ -97,7 +97,7 @@ export default function IndirPage() {
           </>
         ) : (
           <>
-            <a href="/downloads/NECO-AI.apk" download onClick={() => bildirimGoster('Android (.apk) paketi indiriliyor...')} style={pillBtnStyle}>
+            <a href="/downloads/NECO-AI.apk" download onClick={(href="/NECO-AI.apk) => bildirimGoster('Android (.apk) paketi indiriliyor...')} style={pillBtnStyle}>
               <AndroidIcon size={34} />
               <span>Android İçin İndir</span>
             </a>

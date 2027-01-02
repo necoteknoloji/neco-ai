@@ -40,6 +40,7 @@ export default function Home() {
           supabase={supabase} sessionUser={logic.sessionUser} displayName={logic.displayName}
           aiStyle={logic.aiStyle} setAiStyle={logic.changeAiStyle}
           aiMode={logic.aiMode} setAiMode={logic.changeAiMode}
+          userMemory={logic.userMemory} setUserMemory={logic.changeUserMemory}
           onClearChats={logic.handleClearChats} onClose={() => setShowAuthModal(false)}
         />
       )}

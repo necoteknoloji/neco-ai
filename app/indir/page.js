@@ -4,9 +4,10 @@ import LandingNavbar from '../LandingNavbar';
 import { WindowsIcon, LinuxTuxIcon, PardusLeopardIcon, AppleIcon, AndroidIcon } from '../PlatformIcons';
 
 // Yeni depodaki Releases linklerini oluşturunca sadece bu iki satırı güncelle:
-const https://github.com/necoteknoloji/neco-ai-desktop/releases/download/v1.0.0/NECO.AI.Setup.1.0.0.exe = '/downloads/NECO-AI-Setup.exe';
-const https://github.com/necoteknoloji/neco-ai-desktop/releases/download/v1.0.0/NECO.AI-1.0.0.AppImage = '/downloads/NECO-AI-Linux.AppImage';
-const https://github.com/necoteknoloji/neco-ai-desktop/releases/download/v1.0.0/NECO-AI.apk = '/NECO-AI.apk';
+const WINDOWS_EXE_LINKI = 'https://github.com/necoteknoloji/neco-ai-desktop/releases/download/v1.0.0/NECO.AI.Setup.1.0.0.exe';
+const LINUX_APPIMAGE_LINKI = 'https://github.com/necoteknoloji/neco-ai-desktop/releases/download/v1.0.0/NECO.AI-1.0.0.AppImage';
+const ANDROID_APK_LINKI = 'https://github.com/necoteknoloji/neco-ai-desktop/releases/download/v1.0.0/NECO-AI.apk';
+
 
 export default function IndirPage() {
   const [isMobile, setIsMobile] = useState(false);

@@ -20,7 +20,7 @@ export async function POST(req) {
     const aiStyle = body.aiStyle || 'dogal';
     const aiMode = body.aiMode || 'genel';
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
-    const recentMessages = rawMessages.slice(-8);
+    const recentMessages = rawMessages.slice(-6);
     const lastMsg = recentMessages[recentMessages.length - 1];
     const hasImage = Boolean(lastMsg?.attachment?.content?.startsWith('data:image/'));
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
@@ -64,8 +64,8 @@ export async function POST(req) {
     const modNotlari = {
       genel: '',
       kod: ' Sen kıdemli bir yazılım mühendisisin; temiz, hatasız ve açıklamalı kod yaz.',
-      ders: ' Sen sabırlı ve öğretici bir ders ve sınav koçusun; konuları adım adım, örneklerle ve akılda kalıcı şekilde anlat.',
-      yazar: ' Sen profesyonel bir metin yazarı ve editörsün; akıcı, etkileyici ve düzgün Türkçe metinler oluştur.'
+      ders: ' Sen sabırlı bir ders ve sınav koçusun; konuları adım adım, örneklerle anlat.',
+      yazar: ' Sen profesyonel bir metin yazarı ve editörsün; akıcı ve düzgün Türkçe metinler oluştur.'
     };
 
     const isimNotu = userName ? ` Konuştuğun kullanıcının adı: ${userName}.` : '';
@@ -73,26 +73,31 @@ export async function POST(req) {
 
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
-      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu} Türk ve İslam kültürüne saygılı ol, bilmediğin kişiler hakkında asla bilgi uydurma. Yıldız veya kare işareti kullanmadan doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu} Kullanıcı bilgi yarışması veya oyun isterse puanlı sorular sor. Türk ve İslam kültürüne saygılı ol, bilmediğin kişiler hakkında bilgi uydurma. Yıldız veya kare işareti kullanmadan doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
-    // Geçmiş mesajları temizle (boş veya hatalı mesajları ayıkla ki 2. mesajda 400 hatası vermesin)
-    const formattedHistory = recentMessages
-      .map(m => {
-        let content = (m.text || m.content || '').trim();
-        if (m.attachment && !m.attachment.type?.startsWith('image/')) {
-          content += `\n\n[Dosya (${m.attachment.name}):]\n${m.attachment.content}`;
-        }
-        return { role: m.role === 'ai' ? 'assistant' : 'user', content };
-      })
-      .filter(m => m.content.length > 0 && !m.content.startsWith('Şu an kısa bir yoğunluk'));
+    // Geçmiş mesajları güvenli sıraya sok (ardışık aynı rolleri birleştir, hata mesajlarını çıkar)
+    const cleanHistory = [];
+    for (const m of recentMessages) {
+      let text = (m.text || m.content || '').trim();
+      if (m.attachment && !m.attachment.type?.startsWith('image/')) {
+        text += `\n\n[Dosya (${m.attachment.name}):]\n${m.attachment.content}`;
+      }
+      if (!text || text.startsWith('Şu an kısa bir yoğunluk') || text.startsWith('Bağlantı hatası')) continue;
+      const role = m.role === 'ai' ? 'assistant' : 'user';
+      if (cleanHistory.length > 0 && cleanHistory[cleanHistory.length - 1].role === role) {
+        cleanHistory[cleanHistory.length - 1].content += `\n${text}`;
+      } else {
+        cleanHistory.push({ role, content: text });
+      }
+    }
 
-    // 1. ÖNCELİK: GROQ (En Hızlı ve Stabil)
+    // 1. ÖNCELİK: GROQ 70B
     if (process.env.GROQ_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'llama-3.3-70b-versatile', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
+          body: JSON.stringify({ model: 'llama-3.3-70b-versatile', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
         });
         if (res.ok) {
           const data = await res.json();
@@ -101,38 +106,32 @@ export async function POST(req) {
       } catch (e) {}
     }
 
-    // 2. ÖNCELİK: NVIDIA NIM
+    // 2. ÖNCELİK: GROQ 8B HIZLI YEDEK
+    if (process.env.GROQ_API_KEY) {
+      try {
+        const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'llama-3.1-8b-instant', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+        }
+      } catch (e) {}
+    }
+
+    // 3. ÖNCELİK: NVIDIA NIM
     if (process.env.NVIDIA_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.NVIDIA_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...formattedHistory] }),
+          body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
         });
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-        }
-      } catch (e) {}
-    }
-
-    // 3. ÖNCELİK: GEMINI
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const apiKey = process.env.GEMINI_API_KEY.trim();
-        const baseUrl = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi4wLWZsYXNoOmdlbkNvbnRlbnQ=').replace('genContent', 'generateContent');
-        const res = await fetch(`${baseUrl}?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: formattedHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.candidates[0].content.parts[0].text) });
         }
       } catch (e) {}
     }

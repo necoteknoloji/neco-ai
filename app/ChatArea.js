@@ -1,23 +1,11 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
-import { IconImageSpark, IconSend, IconPaperclip } from './Icons';
+import { IconImageSpark, IconSend, IconPaperclip, IconMic, IconDownload } from './Icons';
 import MessageView from './MessageView';
 
 const ThinkingOrb = ({ statusText, isLight }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-    <img
-      src="/loader.gif"
-      alt="NECO AI"
-      style={{
-        width: '48px',
-        height: '48px',
-        borderRadius: '50%',
-        objectFit: 'cover',
-        mixBlendMode: isLight ? 'normal' : 'screen',
-        boxShadow: isLight ? '0 2px 10px rgba(0,0,0,0.2)' : 'none',
-        flexShrink: 0
-      }}
-    />
+    <img src="/loader.gif" alt="NECO AI" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', mixBlendMode: isLight ? 'normal' : 'screen', boxShadow: isLight ? '0 2px 10px rgba(0,0,0,0.2)' : 'none', flexShrink: 0 }} />
     <span style={{ fontSize: '14px', fontWeight: '600', color: isLight ? '#0284c7' : '#38bdf8', letterSpacing: '0.3px' }}>{statusText}</span>
   </div>
 );
@@ -33,10 +21,11 @@ const TurkishFlag = () => (
 
 export default function ChatArea({
   theme, setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
-  input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, setImageMode
+  input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, handleExportChat, setImageMode
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
   const [demoDismissed, setDemoDismissed] = useState(false);
+  const [listening, setListening] = useState(false);
   const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
 
@@ -56,6 +45,20 @@ export default function ChatArea({
     setTimeout(() => setCopiedMsgIdx(null), 2000);
   };
 
+  const startVoiceInput = () => {
+    const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+    if (!SpeechRec) return;
+    const rec = new SpeechRec();
+    rec.lang = 'tr-TR';
+    rec.onstart = () => setListening(true);
+    rec.onend = () => setListening(false);
+    rec.onresult = (e) => {
+      const spoken = e.results[0][0].transcript;
+      setInput(prev => (prev ? `${prev} ${spoken}` : spoken));
+    };
+    rec.start();
+  };
+
   const msgs = currentChat?.messages || [];
 
   return (
@@ -65,10 +68,15 @@ export default function ChatArea({
           <button type="button" className="mobile-menu-btn" onClick={() => setMobileOpen(true)} style={{ background: 'none', border: 'none', color: textCol, fontSize: '24px', padding: '4px', cursor: 'pointer' }}>☰</button>
           <img src="/icon.png" alt="NECO AI" className="mobile-menu-btn" onClick={() => setMobileOpen(true)} style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', cursor: 'pointer' }} />
         </div>
-        <div style={{ fontSize: '16px', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '48%' }}>
+        <div style={{ fontSize: '16px', fontWeight: 'bold', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '45%' }}>
           {activeView === 'library' ? 'Kitaplık' : (currentChat ? currentChat.title : 'Yeni Sohbet')}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          {currentChat && activeView === 'chat' && (
+            <button type="button" onClick={handleExportChat} title="Sohbeti İndir (.txt)" style={{ background: 'none', border: `1px solid ${borderCol}`, borderRadius: '6px', color: textCol, padding: '5px 7px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+              <IconDownload size={15} />
+            </button>
+          )}
           <div style={{ textAlign: 'right', fontSize: '10px', fontWeight: 'bold', lineHeight: '1.2' }}>
             <div>%100 YERLİ</div>
             <div>YAPAY ZEKA</div>
@@ -78,29 +86,9 @@ export default function ChatArea({
       </header>
 
       {imageMode && !demoDismissed && (
-        <div style={{
-          backgroundColor: 'rgba(220, 38, 38, 0.22)',
-          borderBottom: '1px solid rgba(239, 68, 68, 0.45)',
-          color: isLight ? '#991b1b' : '#fecaca',
-          fontSize: '12px',
-          fontWeight: '500',
-          padding: '7px 14px',
-          backdropFilter: 'blur(6px)',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '10px'
-        }}>
-          <span style={{ flex: 1, textAlign: 'center' }}>
-            Osta Banana 🍌 şu an DEMO aşamasındadır. Yanlış, Eksik veya Olumsuz sonuçlardan dolayı özür dileriz.
-          </span>
-          <button
-            type="button"
-            onClick={() => setDemoDismissed(true)}
-            title="Kapat"
-            style={{ background: 'none', border: 'none', color: 'inherit', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer', padding: '0 4px', flexShrink: 0 }}
-          >✕</button>
+        <div style={{ backgroundColor: 'rgba(220, 38, 38, 0.22)', borderBottom: '1px solid rgba(239, 68, 68, 0.45)', color: isLight ? '#991b1b' : '#fecaca', fontSize: '12px', fontWeight: '500', padding: '7px 14px', backdropFilter: 'blur(6px)', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+          <span style={{ flex: 1, textAlign: 'center' }}>Osta Banana 🍌 şu an DEMO aşamasındadır. Yanlış, Eksik veya Olumsuz sonuçlardan dolayı özür dileriz.</span>
+          <button type="button" onClick={() => setDemoDismissed(true)} style={{ background: 'none', border: 'none', color: 'inherit', fontSize: '15px', fontWeight: 'bold', cursor: 'pointer' }}>✕</button>
         </div>
       )}
 
@@ -148,16 +136,19 @@ export default function ChatArea({
           <div style={{ flex: 1, display: 'flex', alignItems: 'center', border: `2px solid ${textCol}`, borderRadius: '999px', padding: '5px 12px', backgroundColor: inputBg, minWidth: 0 }}>
             <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} />
             <button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: 'none', border: 'none', color: textCol, fontSize: '26px', fontWeight: 'bold', cursor: 'pointer', padding: '0 6px', lineHeight: '1' }}>+</button>
-            <input type="text" inputMode="text" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} placeholder={imageMode ? "Çizilecek görseli tarif et..." : "Neco'ya Sor..."} style={{ flex: 1, background: 'none', border: 'none', color: textCol, fontSize: '16px', outline: 'none', padding: '8px 6px', minWidth: 0, WebkitAppearance: 'none' }} />
-            <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '999px', border: `2px solid ${textCol}`, cursor: 'pointer', backgroundColor: imageMode ? textCol : 'transparent', color: imageMode ? inputBg : textCol, fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
-              <span>{imageMode ? 'ON' : 'OFF'}</span><IconImageSpark size={15} />
+            <input type="text" inputMode="text" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} placeholder={listening ? 'Dinleniyor...' : (imageMode ? 'Çizilecek görseli tarif et...' : "Neco'ya Sor...")} style={{ flex: 1, background: 'none', border: 'none', color: textCol, fontSize: '16px', outline: 'none', padding: '8px 6px', minWidth: 0, WebkitAppearance: 'none' }} />
+            <button type="button" onClick={startVoiceInput} title="Sesli Sor" style={{ background: 'none', border: 'none', color: listening ? '#ef4444' : textCol, cursor: 'pointer', padding: '0 6px', display: 'flex', alignItems: 'center' }}>
+              <IconMic size={18} />
             </button>
-          </div>
-          <button type="submit" style={{ background: 'none', border: 'none', color: textCol, cursor: 'pointer', padding: '6px', display: 'flex', alignItems: 'center' }}>
-            <IconSend size={22} />
-          </button>
-        </form>
-      </div>
-    </main>
-  );
+          <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '999px', border: 2px solid ${textCol}, cursor: 'pointer', backgroundColor: imageMode ? textCol : 'transparent', color: imageMode ? inputBg : textCol, fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
+{imageMode ? 'ON' : 'OFF'}
+
+
+<button type="submit" style={{ background: 'none', border: 'none', color: textCol, cursor: 'pointer', padding: '6px', display: 'flex', alignItems: 'center' }}>
+
+
+
+
+
+);
 }

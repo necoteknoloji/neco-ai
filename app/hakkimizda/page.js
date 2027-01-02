@@ -2,7 +2,7 @@
 import LandingNavbar from '../LandingNavbar';
 
 const TurkishCircleBadge = () => (
-  <svg width="56" height="56" viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
+  <svg width="84" height="84" viewBox="0 0 100 100" style={{ flexShrink: 0 }}>
     <circle cx="50" cy="50" r="48" fill="#E30A17" />
     <circle cx="44" cy="50" r="24" fill="#ffffff" />
     <circle cx="50" cy="50" r="19" fill="#E30A17" />

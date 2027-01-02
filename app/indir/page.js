@@ -3,6 +3,11 @@ import { useState, useEffect } from 'react';
 import LandingNavbar from '../LandingNavbar';
 import { WindowsIcon, LinuxTuxIcon, PardusLeopardIcon, AppleIcon, AndroidIcon } from '../PlatformIcons';
 
+// Yeni depodaki Releases linklerini oluşturunca sadece bu iki satırı güncelle:
+const WINDOWS_EXE_LINKI = '/downloads/NECO-AI-Setup.exe';
+const LINUX_APPIMAGE_LINKI = '/downloads/NECO-AI-Linux.AppImage';
+const ANDROID_APK_LINKI = '/NECO-AI.apk';
+
 export default function IndirPage() {
   const [isMobile, setIsMobile] = useState(false);
   const [infoMsg, setInfoMsg] = useState('');
@@ -26,7 +31,7 @@ export default function IndirPage() {
     border: '3px solid #020617',
     borderRadius: '999px',
     padding: '13px 24px',
-    fontSize: 'clamp(18px, 3.3vw, 23px)',
+    fontSize: 'clamp(17px, 3.3vw, 23px)',
     fontWeight: '800',
     display: 'flex',
     alignItems: 'center',
@@ -67,22 +72,22 @@ export default function IndirPage() {
         />
 
         <div style={{ display: 'flex', gap: '8px', marginBottom: '4px', backgroundColor: 'rgba(2,6,23,0.55)', padding: '4px', borderRadius: '999px' }}>
-          <button onClick={() => setIsMobile(false)} style={{ padding: '6px 18px', borderRadius: '999px', border: 'none', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', backgroundColor: !isMobile ? '#ffffff' : 'transparent', color: !isMobile ? '#020617' : '#ffffff' }}>
+          <button type="button" onClick={() => setIsMobile(false)} style={{ padding: '6px 18px', borderRadius: '999px', border: 'none', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', backgroundColor: !isMobile ? '#ffffff' : 'transparent', color: !isMobile ? '#020617' : '#ffffff' }}>
             Masaüstü
           </button>
-          <button onClick={() => setIsMobile(true)} style={{ padding: '6px 18px', borderRadius: '999px', border: 'none', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', backgroundColor: isMobile ? '#ffffff' : 'transparent', color: isMobile ? '#020617' : '#ffffff' }}>
+          <button type="button" onClick={() => setIsMobile(true)} style={{ padding: '6px 18px', borderRadius: '999px', border: 'none', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', backgroundColor: isMobile ? '#ffffff' : 'transparent', color: isMobile ? '#020617' : '#ffffff' }}>
             Mobil
           </button>
         </div>
 
         {!isMobile ? (
           <>
-            <a href="/downloads/NECO-AI-Setup.exe" download onClick={() => bildirimGoster('Windows kurulum paketi indiriliyor...')} style={pillBtnStyle}>
+            <a href={WINDOWS_EXE_LINKI} download onClick={() => bildirimGoster('Windows kurulum paketi indiriliyor...')} style={pillBtnStyle}>
               <WindowsIcon size={34} />
               <span>Windows İçin İndir</span>
             </a>
 
-            <a href="/downloads/NECO-AI-Linux.AppImage" download onClick={() => bildirimGoster('Linux / Pardus paketi indiriliyor...')} style={pillBtnStyle}>
+            <a href={LINUX_APPIMAGE_LINKI} download onClick={() => bildirimGoster('Linux / Pardus paketi indiriliyor...')} style={pillBtnStyle}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                 <LinuxTuxIcon size={34} />
                 <PardusLeopardIcon size={34} />
@@ -97,7 +102,7 @@ export default function IndirPage() {
           </>
         ) : (
           <>
-            <a href="/downloads/NECO-AI.apk" download onClick={(href="/NECO-AI.apk) => bildirimGoster('Android (.apk) paketi indiriliyor...')} style={pillBtnStyle}>
+            <a href={ANDROID_APK_LINKI} download onClick={() => bildirimGoster('Android (.apk) paketi indiriliyor...')} style={pillBtnStyle}>
               <AndroidIcon size={34} />
               <span>Android İçin İndir</span>
             </a>

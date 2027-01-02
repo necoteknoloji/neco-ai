@@ -42,13 +42,14 @@ export function kisiselOnerilerGetir(chats) {
     'Bugün güncel dolar ve altın fiyatları ne kadar?',
     'Bana düşündürücü güzel bir bilmece sor',
     '2500 sayısının %18 oranı kaçtır?',
-    'Sivas hakkında az bilinen ilginç bilgiler ver'
+    'Sivas hakkında doğrulanmış tarihi bilgiler ver'
   ];
 }
 
 export function dosyaOkuVeSikistir(file, onDone) {
   if (!file) return;
   const reader = new FileReader();
+  const adKucuk = file.name.toLowerCase();
 
   if (file.type.startsWith('image/')) {
     reader.onload = (ev) => {
@@ -65,7 +66,7 @@ export function dosyaOkuVeSikistir(file, onDone) {
       img.src = ev.target.result;
     };
     reader.readAsDataURL(file);
-  } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+  } else if (file.type === 'application/pdf' || adKucuk.endsWith('.pdf')) {
     reader.onload = () => {
       const raw = new TextDecoder('latin1').decode(reader.result);
       const matches = raw.match(/\(([^()\\]{2,})\)/g) || [];
@@ -77,7 +78,19 @@ export function dosyaOkuVeSikistir(file, onDone) {
       onDone({
         name: file.name,
         type: 'text/plain',
-        content: temizMetin || 'PDF içeriği metin olarak okunamadı (taranmış görsel olabilir).'
+        content: temizMetin || 'PDF içeriği metin olarak okunamadı.'
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  } else if (adKucuk.endsWith('.docx')) {
+    reader.onload = () => {
+      const raw = new TextDecoder('utf-8', { fatal: false }).decode(reader.result);
+      const xmlParcalari = raw.match(/<w:t[^>]*>([^<]+)<\/w:t>/g) || [];
+      const temizWord = xmlParcalari.map(x => x.replace(/<[^>]+>/g, '')).join(' ').slice(0, 7500);
+      onDone({
+        name: file.name,
+        type: 'text/plain',
+        content: temizWord || 'Word belgesi içeriği okunamadı.'
       });
     };
     reader.readAsArrayBuffer(file);

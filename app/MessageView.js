@@ -25,17 +25,13 @@ const CodeBlock = ({ lang, code }) => {
   );
 };
 
-export default function MessageView({ theme, m, index, isLast, loading, copiedMsgIdx, onCopyMessage, onRegenerate }) {
+export default function MessageView({ theme, m, index, isLast, loading, copiedMsgIdx, onCopyMessage, onRegenerate, onQuickAction }) {
   const [speaking, setSpeaking] = useState(false);
   const isLight = theme === 'light';
 
   const toggleSpeak = (text) => {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
-    if (speaking) {
-      window.speechSynthesis.cancel();
-      setSpeaking(false);
-      return;
-    }
+    if (speaking) { window.speechSynthesis.cancel(); setSpeaking(false); return; }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'tr-TR';
@@ -91,22 +87,35 @@ export default function MessageView({ theme, m, index, isLast, loading, copiedMs
           </div>
         )}
         {m.text && !m.image && (
-          <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
-            <button type="button" onClick={() => onCopyMessage(m.text, index)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: copiedMsgIdx === index ? '#16a34a' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
-              {copiedMsgIdx === index ? <IconCheck /> : <IconCopy />}
-              <span>{copiedMsgIdx === index ? 'Kopyalandı' : 'Cevabı Kopyala'}</span>
-            </button>
-            <button type="button" onClick={() => toggleSpeak(m.text)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: speaking ? '#38bdf8' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
-              <IconVolume />
-              <span>{speaking ? 'Durdur' : 'Sesli Dinle'}</span>
-            </button>
-            {isLast && !loading && (
-              <button type="button" onClick={onRegenerate} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
-                <IconRefresh />
-                <span>Yeniden Oluştur</span>
+          <>
+            <div style={{ marginTop: '8px', display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+              <button type="button" onClick={() => onCopyMessage(m.text, index)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: copiedMsgIdx === index ? '#16a34a' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+                {copiedMsgIdx === index ? <IconCheck /> : <IconCopy />}
+                <span>{copiedMsgIdx === index ? 'Kopyalandı' : 'Cevabı Kopyala'}</span>
               </button>
+              <button type="button" onClick={() => toggleSpeak(m.text)} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: speaking ? '#38bdf8' : '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+                <IconVolume />
+                <span>{speaking ? 'Durdur' : 'Sesli Dinle'}</span>
+              </button>
+              {isLast && !loading && (
+                <button type="button" onClick={onRegenerate} style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '12px', padding: 0 }}>
+                  <IconRefresh />
+                  <span>Yeniden Oluştur</span>
+                </button>
+              )}
+            </div>
+
+            {isLast && !loading && onQuickAction && (
+              <div style={{ marginTop: '10px', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={() => onQuickAction('Bu cevabı 3 maddede kısaca özetle')} style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', border: '1px solid #334155', backgroundColor: 'transparent', color: '#94a3b8', cursor: 'pointer' }}>
+                  Kısaca Özetle
+                </button>
+                <button type="button" onClick={() => onQuickAction('Devam et, biraz daha detaylandır')} style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '11px', border: '1px solid #334155', backgroundColor: 'transparent', color: '#94a3b8', cursor: 'pointer' }}>
+                  Devam Et
+                </button>
+              </div>
             )}
-          </div>
+          </>
         )}
       </div>
     </div>

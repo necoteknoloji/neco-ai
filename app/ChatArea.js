@@ -3,6 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { IconDownload } from './Icons';
 import MessageView from './MessageView';
 import ChatInputBar from './ChatInputBar';
+import { kisiselOnerilerGetir } from './helpers';
 
 const ThinkingOrb = ({ statusText, isLight }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -20,15 +21,8 @@ const TurkishFlag = () => (
   </svg>
 );
 
-const ONERI_SORULAR = [
-  'Sivas hakkında kısa bilgi ver',
-  '2500 sayısının %18 oranı kaçtır?',
-  'Bana basit bir Python hesap makinesi yaz',
-  'Bugün güncel dolar ve altın ne kadar?'
-];
-
 export default function ChatArea({
-  theme, setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
+  theme, setMobileOpen, activeView, chats, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
   input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, handleExportChat, setImageMode
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
@@ -52,6 +46,7 @@ export default function ChatArea({
   };
 
   const msgs = currentChat?.messages || [];
+  const oneriler = kisiselOnerilerGetir(chats);
 
   return (
     <main style={{ flex: 1, display: 'flex', flexDirection: 'column', position: 'relative', background: mainBg, color: textCol, minWidth: 0, height: '100%' }}>
@@ -106,7 +101,7 @@ export default function ChatArea({
               <div>Nasılsın {displayName}</div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', maxWidth: '560px' }}>
-              {ONERI_SORULAR.map((soru, idx) => (
+              {oneriler.map((soru, idx) => (
                 <button key={idx} type="button" onClick={() => setInput(soru)} style={{
                   padding: '7px 13px', borderRadius: '999px', fontSize: '12px', cursor: 'pointer',
                   border: `1px solid ${borderCol}`, backgroundColor: isLight ? '#ffffff' : '#0f172a', color: textCol
@@ -117,7 +112,7 @@ export default function ChatArea({
         ) : (
           <div style={{ maxWidth: '860px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '18px' }}>
             {msgs.map((m, i) => (
-              <MessageView key={i} theme={theme} m={m} index={i} isLast={i === msgs.length - 1} loading={loading} copiedMsgIdx={copiedMsgIdx} onCopyMessage={handleCopyMessage} onRegenerate={handleRegenerate} />
+              <MessageView key={i} theme={theme} m={m} index={i} isLast={i === msgs.length - 1} loading={loading} copiedMsgIdx={copiedMsgIdx} onCopyMessage={handleCopyMessage} onRegenerate={handleRegenerate} onQuickAction={(txt) => setInput(txt)} />
             ))}
             {loading && <div style={{ marginTop: '4px', paddingLeft: '4px' }}><ThinkingOrb statusText={loadingText} isLight={isLight} /></div>}
             <div ref={messagesEndRef} />

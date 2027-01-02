@@ -33,6 +33,20 @@ export function useChatLogic() {
     } catch {}
   }, []);
 
+  // Ctrl+K veya Cmd+K ile anında yeni sohbet açma kısayolu
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCurrentChatId(null);
+        setActiveView('chat');
+        setAttachment(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const toggleTheme = () => setTheme(p => {
     const n = p === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('neco_theme', n); } catch {}
@@ -78,11 +92,17 @@ export function useChatLogic() {
     setIsLoaded(true);
   };
 
+  const sortedChats = [...chats].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
   const currentChat = chats.find(c => c.id === currentChatId);
   const allLibraryImages = chats.flatMap(c => (c.messages || []).filter(m => m.image).map(m => ({ url: m.image, prompt: m.text })));
   const displayName = sessionUser?.user_metadata?.full_name || sessionUser?.email?.split('@')[0] || 'Misafir';
 
   const handleNewChat = () => { setCurrentChatId(null); setActiveView('chat'); setAttachment(null); };
+
+  const handleTogglePin = (id, e) => {
+    e.stopPropagation();
+    setChats(p => p.map(c => c.id === id ? { ...c, pinned: !c.pinned } : c));
+  };
 
   const handleClearChats = async () => {
     setChats([]); setCurrentChatId(null);
@@ -187,10 +207,10 @@ export function useChatLogic() {
 
   return {
     theme, toggleTheme, aiStyle, changeAiStyle, aiMode, changeAiMode,
-    chats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
+    chats: sortedChats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
     input, setInput, imageMode, setImageMode, loading, loadingText,
     attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
-    handleNewChat, handleClearChats, handleDeleteChat, handleRenameChat,
+    handleNewChat, handleTogglePin, handleClearChats, handleDeleteChat, handleRenameChat,
     handleFileChange, handleSend, handleRegenerate, handleExportChat
   };
 }

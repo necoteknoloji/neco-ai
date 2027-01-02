@@ -97,8 +97,12 @@ export const IconVolume = ({ size = 14 }) => (
     <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
   </svg>
 );
-export const IconHeadphones = ({ size = 18 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 18v-6a9 9 0 0 1 18 0v6" /><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+
+export const IconHeadphones = ({ size = 21 }) => (
+  <svg width={size} height={size} viewBox="0 0 512 512" fill="none">
+    <rect x="234" y="160" width="44" height="120" rx="22" stroke="currentColor" strokeWidth="26" />
+    <path d="M174 260C174 306.392 211.608 344 258 344H254C300.392 344 338 306.392 338 260" stroke="currentColor" strokeWidth="26" strokeLinecap="butt" />
+    <line x1="256" y1="344" x2="256" y2="394" stroke="currentColor" strokeWidth="26" strokeLinecap="butt" />
+    <path d="M337 224V157C337 146 344 140 353 140C360 140 365 144 369 152L395 208C399 216 404 220 411 220C420 220 427 214 427 203V136" stroke="currentColor" strokeWidth="24" strokeLinecap="butt" strokeLinejoin="round" />
   </svg>
 );

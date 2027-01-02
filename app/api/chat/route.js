@@ -48,9 +48,10 @@ export async function POST(req) {
       return NextResponse.json({ reply: `Şu an Türkiye saati ile ${turkiyeSaati}, tarih ise ${bugun}.` });
     }
 
-    if (!isLive && /^(alo+|beni duyuyor musun|sesim geliyor mu|duyuyor musun|sesimi duyuyor musun)[!?. ]*$/i.test(userQuestion)) {
+    // Yazılı modda sesle ilgili herhangi bir soru gelirse (noktalama olsa da olmasa da) doğrudan senin cümleni verir
+    if (!isLive && /(alo+|beni duyuyor|sesim geliyor|duyuyor musun|sesimi duyuyor|sesim geliyo)/i.test(userQuestion)) {
       return NextResponse.json({
-        reply: "Şu an yazılı sohbet modundayım, bu yüzden sesinizi duyamıyorum. Karşılıklı sesli konuşabilmemiz için sol alttaki çember butonuna basarak NECO Live Chat moduna geçmeniz gerekir."
+        reply: "Hayır duymuyorum. Duymam için Live Modu'na geçmeniz gerekiyor, ama isterseniz sizi duymadan yazılı olarak devam edebiliriz."
       });
     }
 
@@ -97,7 +98,7 @@ export async function POST(req) {
     const tarzNotu = aiStyle === 'kisa' ? ' Cevaplarını çok kısa ve öz ver.' : (aiStyle === 'detayli' ? ' Cevaplarını kapsamlı ve detaylı açıkla.' : '');
     const modDurumu = isLive
       ? ' Şu an NECO Live Chat (sesli konuşma) modundasın, kullanıcıyı duyabiliyorsun.'
-      : ' Şu an yazılı sohbet modundasın; kullanıcıya asla "seni duyuyorum" veya "sesin güzel" deme, sesli konuşma için NECO Live Chat moduna geçmesi gerektiğini söyle.';
+      : ' Şu an yazılı sohbet modundasın; kullanıcı seni duyup duymadığını sorarsa sadece şunu söyle: "Hayır duymuyorum. Duymam için Live Modu\'na geçmeniz gerekiyor, ama isterseniz sizi duymadan yazılı olarak devam edebiliriz."';
 
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`

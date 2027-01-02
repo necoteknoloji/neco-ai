@@ -1,11 +1,11 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 
-export default function LiveChatModal({ userName, aiStyle, aiMode, onClose }) {
+export default function LiveChatModal({ userName, aiMode, onClose }) {
   const [status, setStatus] = useState('Dinleniyor... Konuşabilirsiniz');
   const [userSaid, setUserSaid] = useState('');
   const [aiSaid, setAiSaid] = useState('');
-  const [history, setHistory] = useState([]);
+  const historyRef = useRef([]);
   const activeRef = useRef(true);
   const recRef = useRef(null);
 
@@ -28,12 +28,8 @@ export default function LiveChatModal({ userName, aiStyle, aiMode, onClose }) {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = 'tr-TR';
     utter.rate = 1.03;
-    utter.onend = () => {
-      if (activeRef.current) startListening();
-    };
-    utter.onerror = () => {
-      if (activeRef.current) startListening();
-    };
+    utter.onend = () => { if (activeRef.current) startListening(); };
+    utter.onerror = () => { if (activeRef.current) startListening(); };
     window.speechSynthesis.speak(utter);
   };
 
@@ -42,15 +38,14 @@ export default function LiveChatModal({ userName, aiStyle, aiMode, onClose }) {
     setUserSaid(spokenText);
     setStatus('Neco Düşünüyor...');
 
-    const nextHist = [...history, { role: 'user', text: spokenText }];
-    setHistory(nextHist);
+    historyRef.current = [...historyRef.current, { role: 'user', text: spokenText }];
 
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          messages: nextHist.slice(-6),
+          messages: historyRef.current.slice(-8),
           userName: userName !== 'Misafir' ? userName : '',
           aiStyle: 'kisa',
           aiMode
@@ -59,7 +54,7 @@ export default function LiveChatModal({ userName, aiStyle, aiMode, onClose }) {
       const data = await res.json();
       const reply = data.reply || 'Şu an yanıt veremiyorum.';
       setAiSaid(reply);
-      setHistory(prev => [...prev, { role: 'ai', text: reply }]);
+      historyRef.current = [...historyRef.current, { role: 'ai', text: reply }];
       speakAndContinue(reply);
     } catch {
       setStatus('Bağlantı hatası, tekrar dinleniyor...');
@@ -81,19 +76,12 @@ export default function LiveChatModal({ userName, aiStyle, aiMode, onClose }) {
       rec.continuous = false;
       rec.interimResults = false;
 
-      rec.onstart = () => {
-        if (activeRef.current) setStatus('Dinleniyor... Konuşabilirsiniz');
-      };
+      rec.onstart = () => { if (activeRef.current) setStatus('Dinleniyor... Konuşabilirsiniz'); };
       rec.onresult = (e) => {
         const transcript = e.results[0][0].transcript;
         if (transcript) askNeco(transcript);
       };
-      rec.onerror = () => {
-        if (activeRef.current) setTimeout(startListening, 800);
-      };
-      rec.onend = () => {
-        // Konuşma algılanmadan kapanırsa tekrar dinlemeye geç
-      };
+      rec.onerror = () => { if (activeRef.current) setTimeout(startListening, 800); };
       rec.start();
     } catch {}
   };

@@ -26,16 +26,16 @@ export default function HakkimizdaPage() {
     }}>
       <LandingNavbar activePage="hakkimizda" />
 
-      <main style={{ flex: 1, maxWidth: '900px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '28px 20px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '20px', flexWrap: 'wrap' }}>
+      <main style={{ flex: 1, maxWidth: '880px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '14px 20px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px', marginBottom: '12px', flexWrap: 'wrap' }}>
           <img
             src="/wordmark.png"
             alt="NECO AI"
             style={{
-              width: 'clamp(240px, 48vw, 400px)',
+              width: 'clamp(280px, 55vw, 480px)',
               height: 'auto',
-              maxHeight: '115px',
-              objectFit: 'contain',
+              maxHeight: '155px',
+              objectFit: 'cover',
               mixBlendMode: 'screen'
             }}
           />
@@ -43,12 +43,12 @@ export default function HakkimizdaPage() {
         </div>
 
         <p style={{
-          fontSize: 'clamp(16px, 2.5vw, 20px)',
+          fontSize: 'clamp(15px, 2.1vw, 18px)',
           fontWeight: '700',
-          lineHeight: '1.65',
+          lineHeight: '1.55',
           textAlign: 'center',
           textShadow: '0 2px 12px rgba(0,0,0,0.45)',
-          marginBottom: '28px'
+          marginBottom: '18px'
         }}>
           NECO AI, Nivoress A.Ş. bünyesinde faaliyet gösteren NECO Teknoloji ekibinden Necmeddin Ethem Erdoğan tarafından geliştirilen, Türkçeyi en ince ayrıntısına kadar anlayan ve kültürel dinamiklerimize hakim %100 yerli yapay zeka asistanınızdır. Güncel piyasa verilerinden derin tarihi araştırmalara, karmaşık matematiksel hesaplamalardan yaratıcı içerik üretimine kadar her konuda yüksek zekası ve saniyenin altındaki yanıt hızıyla yanınızda yer alır. Sade ve kullanıcı dostu arayüzüyle bilgiye ulaşmayı zahmetsiz hale getiren NECO AI, yerli mühendisliğin gücünü günlük yaşamınıza ve iş süreçlerinize taşıyarak size her an güvenilir, hızlı ve akıllı bir dijital yol arkadaşlığı sunar.
         </p>
@@ -61,25 +61,25 @@ export default function HakkimizdaPage() {
             style={{
               backgroundColor: '#020617',
               color: '#ffffff',
-              border: '3px solid #ffffff',
+              border: '2.5px solid #ffffff',
               borderRadius: '999px',
-              padding: '12px 26px',
-              fontSize: 'clamp(18px, 3vw, 22px)',
+              padding: '9px 20px',
+              fontSize: '15px',
               fontWeight: '800',
               textDecoration: 'none',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '10px',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.3)'
+              gap: '8px',
+              boxShadow: '0 6px 20px rgba(0,0,0,0.3)'
             }}
           >
             <span>NİVORESS’E GİT</span>
-            <span style={{ fontSize: '24px' }}>↗</span>
+            <span style={{ fontSize: '18px' }}>↗</span>
           </a>
         </div>
       </main>
 
-      <footer style={{ padding: '14px 22px', textAlign: 'right', fontStyle: 'italic', fontWeight: '700', fontSize: '15px', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
+      <footer style={{ padding: '10px 22px', textAlign: 'right', fontStyle: 'italic', fontWeight: '700', fontSize: '14px', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
         By Necmeddin Ethem ERDOĞAN
       </footer>
     </div>

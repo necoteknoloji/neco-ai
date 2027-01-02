@@ -7,7 +7,7 @@ const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
 function metinTemizle(metin) {
   if (!metin) return metin;
   return metin
-    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT|Tavily|NVIDIA|DeepSeek|Qwen|TÜBİTAK|BİLGEM|Bilge)\b/gi, 'NECO AI')
+    .replace(/\b(Google|Groq|OpenRouter|OpenAI|Anthropic|Meta|Llama|Gemini|ChatGPT|Tavily|NVIDIA|DeepSeek|Qwen|Cloudflare|TÜBİTAK|BİLGEM|Bilge)\b/gi, 'NECO AI')
     .replace(/\*\*/g, '')
     .replace(/###/g, '')
     .replace(/##/g, '');
@@ -75,7 +75,6 @@ export async function POST(req) {
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
       : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu} Kullanıcı bilgi yarışması veya oyun isterse puanlı sorular sor. Türk ve İslam kültürüne saygılı ol, bilmediğin kişiler hakkında bilgi uydurma. Yıldız veya kare işareti kullanmadan doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
-    // Geçmiş mesajları güvenli sıraya sok (ardışık aynı rolleri birleştir, hata mesajlarını çıkar)
     const cleanHistory = [];
     for (const m of recentMessages) {
       let text = (m.text || m.content || '').trim();
@@ -91,37 +90,73 @@ export async function POST(req) {
       }
     }
 
-    // 1. ÖNCELİK: GROQ 70B
+    const hatalar = [];
+
+    // 1. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
+      for (const model of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
+        try {
+          const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model, temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+          } else {
+            hatalar.push(`K1:${res.status}`);
+          }
+        } catch (e) { hatalar.push('K1:ERR'); }
+      }
+    }
+
+    // 2. ÖNCELİK: GEMINI 2.5 FLASH
+    if (process.env.GEMINI_API_KEY) {
       try {
-        const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
+        const apiKey = process.env.GEMINI_API_KEY.trim();
+        const base = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbkNvbnRlbnQ=').replace('genContent', 'generateContent');
+        const res = await fetch(`${base}?key=${apiKey}`, {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'llama-3.3-70b-versatile', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents: cleanHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+            generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
+          }),
         });
         if (res.ok) {
           const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
+        } else {
+          hatalar.push(`K2:${res.status}`);
         }
-      } catch (e) {}
+      } catch (e) { hatalar.push('K2:ERR'); }
     }
 
-    // 2. ÖNCELİK: GROQ 8B HIZLI YEDEK
-    if (process.env.GROQ_API_KEY) {
+    // 3. ÖNCELİK: CLOUDFLARE WORKERS AI (Zaten aktif anahtarın)
+    if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) {
       try {
-        const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
+        const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID.trim();
+        const cfToken = process.env.CLOUDFLARE_API_TOKEN.trim();
+        const cfUrl = `${coz('aHR0cHM6Ly9hcGkuY2xvdWRmbGFyZS5jb20vY2xpZW50L3Y0L2FjY291bnRzLw==')}${cfAccount}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
+        const res = await fetch(cfUrl, {
           method: 'POST',
-          headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'llama-3.1-8b-instant', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+          headers: { 'Authorization': `Bearer ${cfToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
         });
         if (res.ok) {
           const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+          const txt = data?.result?.response;
+          if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
+        } else {
+          hatalar.push(`K3:${res.status}`);
         }
-      } catch (e) {}
+      } catch (e) { hatalar.push('K3:ERR'); }
     }
 
-    // 3. ÖNCELİK: NVIDIA NIM
+    // 4. ÖNCELİK: NVIDIA NIM
     if (process.env.NVIDIA_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
@@ -132,11 +167,13 @@ export async function POST(req) {
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+        } else {
+          hatalar.push(`K4:${res.status}`);
         }
-      } catch (e) {}
+      } catch (e) { hatalar.push('K4:ERR'); }
     }
 
-    return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
+    return NextResponse.json({ reply: `Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz? [${hatalar.join(' | ')}]` }, { status: 500 });
   } catch (error) {
     return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
   }

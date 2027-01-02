@@ -1,0 +1,15 @@
+{
+  "name": "NECO AI",
+  "short_name": "NECO AI",
+  "start_url": "/sohbet",
+  "display": "standalone",
+  "background_color": "#030712",
+  "theme_color": "#030712",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

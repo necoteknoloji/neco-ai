@@ -28,7 +28,7 @@ const SEHIR_ZAMAN_DILIMLERI = [
   { anahtar: ['çin', 'cin', 'pekin', 'şanghay', 'sanghay'], ad: 'Çin (Pekin)', tz: 'Asia/Shanghai' },
   { anahtar: ['hindistan', 'yeni delhi', 'mumbai'], ad: 'Hindistan (Yeni Delhi)', tz: 'Asia/Kolkata' },
   { anahtar: ['endonezya', 'cakarta'], ad: 'Endonezya (Cakarta)', tz: 'Asia/Jakarta' },
-  { anahtar: ['avustralya', 'sidney', 'sydney', 'melbourne'], ad: 'Avustralya (Sidney)', tz: 'Australia/Sydney' }
+  { anahtar: ['avustralya', 'avusturalya', 'avusturalia', 'sidney', 'sydney', 'melbourne'], ad: 'Avustralya (Sidney)', tz: 'Australia/Sydney' }
 ];
 
 function saatFormatla(simdi, tz) {
@@ -39,8 +39,6 @@ function saatFormatla(simdi, tz) {
 
 export function dunyaSaatiSorgula(soru) {
   const kucuk = (soru || '').toLocaleLowerCase('tr-TR').trim();
-  if (!/(saat kaç|saat kac|saati|saat|tarih ne|günlerden ne)/i.test(kucuk)) return null;
-
   const simdi = new Date();
 
   if (/dünya saat|dunya saat|ülkelerde saat|ulkelerde saat/i.test(kucuk)) {
@@ -50,21 +48,39 @@ export function dunyaSaatiSorgula(soru) {
       { ad: 'Londra', tz: 'Europe/London' },
       { ad: 'New York', tz: 'America/New_York' },
       { ad: 'Mekke', tz: 'Asia/Riyadh' },
-      { ad: 'Tokyo', tz: 'Asia/Tokyo' }
+      { ad: 'Tokyo', tz: 'Asia/Tokyo' },
+      { ad: 'Sidney', tz: 'Australia/Sydney' }
     ];
     const satirlar = ornekler.map(o => `${o.ad}: ${saatFormatla(simdi, o.tz).saat}`);
     return `Anlık Dünya Saatleri:\n${satirlar.join('\n')}`;
   }
 
+  // Cümledeki tüm eşleşen şehir/ülkeleri topla (birden fazla ülke sorulursa hepsini yanıtla)
+  const bulunanlar = [];
   for (const kayit of SEHIR_ZAMAN_DILIMLERI) {
     if (kayit.anahtar.some(k => kucuk.includes(k))) {
-      const { saat, tarih } = saatFormatla(simdi, kayit.tz);
-      const trSaat = saatFormatla(simdi, 'Europe/Istanbul').saat;
-      if (kayit.tz === 'Europe/Istanbul') {
-        return `Şu an ${kayit.ad} saati ile ${saat}, tarih ise ${tarih}.`;
+      if (!bulunanlar.some(b => b.tz === kayit.tz)) {
+        bulunanlar.push(kayit);
       }
-      return `Şu an ${kayit.ad} yerel saati ile ${saat} (${tarih}). Türkiye'de ise saat ${trSaat}.`;
     }
+  }
+
+  if (bulunanlar.length > 0 && /(saat|kaç|kac|tarih|zaman)/i.test(kucuk)) {
+    const trSaat = saatFormatla(simdi, 'Europe/Istanbul').saat;
+    if (bulunanlar.length === 1) {
+      const tek = bulunanlar[0];
+      const { saat, tarih } = saatFormatla(simdi, tek.tz);
+      if (tek.tz === 'Europe/Istanbul') {
+        return `Şu an ${tek.ad} saati ile ${saat}, tarih ise ${tarih}.`;
+      }
+      return `Şu an ${tek.ad} yerel saati ile ${saat} (${tarih}). Türkiye'de ise saat ${trSaat}.`;
+    }
+
+    const satirlar = bulunanlar.map(b => {
+      const { saat, tarih } = saatFormatla(simdi, b.tz);
+      return `${b.ad}: ${saat} (${tarih})`;
+    });
+    return `Anlık Yerel Saatler:\n${satirlar.join('\n')}`;
   }
 
   if (/^(saat kaç|saat kac|şu an saat kaç|su an saat kac|saati söyle|bugün ayın kaçı|bugün günlerden ne|tarih ne)[!?. ]*$/i.test(kucuk)) {
@@ -82,6 +98,6 @@ export function anlikZamanOzeti() {
   const uk = saatFormatla(simdi, 'Europe/London');
   const ny = saatFormatla(simdi, 'America/New_York');
   const jp = saatFormatla(simdi, 'Asia/Tokyo');
-  return `Türkiye: ${tr.saat} (${tr.tarih}) | Almanya: ${de.saat} | Londra: ${uk.saat} | New York: ${ny.saat} | Tokyo: ${jp.saat}`;
+  const au = saatFormatla(simdi, 'Australia/Sydney');
+  return `Türkiye: ${tr.saat} (${tr.tarih}) | Almanya: ${de.saat} | Londra: ${uk.saat} | New York: ${ny.saat} | Tokyo: ${jp.saat} | Avustralya (Sidney): ${au.saat}`;
 }
-

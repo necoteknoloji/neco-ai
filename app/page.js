@@ -3,12 +3,14 @@ import { useState } from 'react';
 import Sidebar from './Sidebar';
 import AuthModal from './AuthModal';
 import ChatArea from './ChatArea';
+import LiveChatModal from './LiveChatModal';
 import { supabase, useChatLogic } from './useChatLogic';
 
 export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showLiveChat, setShowLiveChat] = useState(false);
   const logic = useChatLogic();
 
   return (
@@ -31,7 +33,7 @@ export default function Home() {
         attachment={logic.attachment} setAttachment={logic.setAttachment}
         handleFileChange={logic.handleFileChange} handleSend={logic.handleSend}
         handleRegenerate={logic.handleRegenerate} handleExportChat={logic.handleExportChat}
-        setImageMode={logic.setImageMode}
+        setImageMode={logic.setImageMode} onOpenLive={() => setShowLiveChat(true)}
       />
       {showAuthModal && (
         <AuthModal
@@ -39,6 +41,12 @@ export default function Home() {
           aiStyle={logic.aiStyle} setAiStyle={logic.changeAiStyle}
           aiMode={logic.aiMode} setAiMode={logic.changeAiMode}
           onClearChats={logic.handleClearChats} onClose={() => setShowAuthModal(false)}
+        />
+      )}
+      {showLiveChat && (
+        <LiveChatModal
+          userName={logic.displayName} aiStyle={logic.aiStyle} aiMode={logic.aiMode}
+          onClose={() => setShowLiveChat(false)}
         />
       )}
     </div>

@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { belirleDurumMetni, dosyaOkuVeSikistir } from './helpers';
+import { sunucuIstegiGonder } from './apiClient';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -127,56 +128,26 @@ export function useChatLogic() {
   const sunucudanYanitAl = async (targetChatId, mesajListesi, gorselMi, metin) => {
     setLoadingText(belirleDurumMetni(metin, gorselMi));
     setLoading(true);
-    let aiMsg = { role: 'ai', text: 'Bağlantı hatası oluştu.' };
 
-    try {
-      const url = gorselMi ? '/api/image' : '/api/chat';
-      const payload = gorselMi
-        ? { prompt: metin }
-        : { messages: mesajListesi, userName: sessionUser ? displayName : '', userMemory, aiStyle, aiMode, stream: true };
-
-      const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
-      const contentType = res.headers.get('content-type') || '';
-
-      if (!gorselMi && contentType.includes('text/event-stream') && res.body) {
+    const aiMsg = await sunucuIstegiGonder({
+      gorselMi,
+      metin,
+      mesajListesi,
+      userName: sessionUser ? displayName : '',
+      userMemory,
+      aiStyle,
+      aiMode,
+      onStreamUpdate: (text, image) => {
         setLoading(false);
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let birikenMetin = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const parca = decoder.decode(value, { stream: true });
-          const satirlar = parca.split('\n');
-          for (const satir of satirlar) {
-            if (satir.startsWith('data: ') && satir !== 'data: [DONE]') {
-              try {
-                const json = JSON.parse(satir.slice(6));
-                const token = json?.choices?.[0]?.delta?.content || '';
-                if (token) {
-                  birikenMetin += token;
-                  const temiz = birikenMetin.replace(/\*\*/g, '').replace(/###/g, '').replace(/##/g, '');
-                  setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, { role: 'ai', text: temiz }] } : c));
-                }
-              } catch {}
-            }
-          }
-        }
-        aiMsg = { role: 'ai', text: birikenMetin.replace(/\*\*/g, '').replace(/###/g, '').replace(/##/g, '') || 'Yanıt alınamadı.' };
-      } else {
-        const data = await res.json();
-        setLoading(false);
-        if (gorselMi) {
-          aiMsg = data.image ? { role: 'ai', image: data.image, text: `"${metin}" için oluşturulan görsel:` } : { role: 'ai', text: data.error || 'Görsel oluşturulamadı.' };
-        } else {
-          aiMsg = { role: 'ai', text: data.reply || 'Yanıt alınamadı.' };
-        }
-        setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, aiMsg] } : c));
+        const gecici = image ? { role: 'ai', text, image } : { role: 'ai', text };
+        setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: [...mesajListesi, gecici] } : c));
       }
-    } catch { setLoading(false); }
+    });
 
+    setLoading(false);
     const finalMessages = [...mesajListesi, aiMsg];
+    setChats(p => p.map(c => c.id === targetChatId ? { ...c, messages: finalMessages } : c));
+
     if (supabase && sessionUser && targetChatId) {
       try {
         const dbMessages = finalMessages.map(m => (m.image && m.image.startsWith('data:')) ? { role: m.role, text: m.text } : m);
@@ -223,24 +194,27 @@ export function useChatLogic() {
     const msgs = currentChat.messages || [];
     if (msgs.length < 2) return;
     const trimmed = msgs[msgs.length - 1].role === 'ai' ? msgs.slice(0, -1) : msgs;
-    const lastUserText = trimmed[trimmed.length - 1]?.text || '';setChats(p => p.map(c => c.id === currentChat.id ? { ...c, messages: trimmed } : c));
-await sunucudanYanitAl(currentChat.id, trimmed, false, lastUserText);
-};
-const handleExportChat = () => {
-if (!currentChat) return;
-const icerik = (currentChat.messages || []).map(m => ${m.role === 'user' ? displayName : 'NECO AI'}:\n${m.text || '[Görsel]'}).join('\n\n---\n\n');
-const blob = new Blob([icerik], { type: 'text/plain;charset=utf-8' });
-const a = document.createElement('a');
-a.href = URL.createObjectURL(blob);
-a.download = ${currentChat.title || 'neco-ai-sohbet'}.txt;
-a.click();
-};
-return {
-theme, toggleTheme, aiStyle, changeAiStyle, aiMode, changeAiMode, userMemory, changeUserMemory,
-chats: sortedChats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
-input, setInput, imageMode, setImageMode, loading, loadingText,
-attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
-handleNewChat, handleTogglePin, handleClearChats, handleDeleteChat, handleRenameChat,
-handleFileChange, handleSend, handleRegenerate, handleExportChat
-};
+    const lastUserText = trimmed[trimmed.length - 1]?.text || '';
+    setChats(p => p.map(c => c.id === currentChat.id ? { ...c, messages: trimmed } : c));
+    await sunucudanYanitAl(currentChat.id, trimmed, false, lastUserText);
+  };
+
+  const handleExportChat = () => {
+    if (!currentChat) return;
+    const icerik = (currentChat.messages || []).map(m => `${m.role === 'user' ? displayName : 'NECO AI'}:\n${m.text || '[Görsel]'}`).join('\n\n---\n\n');
+    const blob = new Blob([icerik], { type: 'text/plain;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${currentChat.title || 'neco-ai-sohbet'}.txt`;
+    a.click();
+  };
+
+  return {
+    theme, toggleTheme, aiStyle, changeAiStyle, aiMode, changeAiMode, userMemory, changeUserMemory,
+    chats: sortedChats, currentChat, currentChatId, setCurrentChatId, allLibraryImages,
+    input, setInput, imageMode, setImageMode, loading, loadingText,
+    attachment, setAttachment, sessionUser, displayName, activeView, setActiveView,
+    handleNewChat, handleTogglePin, handleClearChats, handleDeleteChat, handleRenameChat,
+    handleFileChange, handleSend, handleRegenerate, handleExportChat
+  };
 }

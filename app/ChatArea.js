@@ -23,7 +23,7 @@ const TurkishFlag = () => (
 
 export default function ChatArea({
   theme, setMobileOpen, activeView, chats, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
-  input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, handleExportChat, setImageMode
+  input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, handleExportChat, setImageMode, onOpenLive
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
   const [demoDismissed, setDemoDismissed] = useState(false);
@@ -123,7 +123,7 @@ export default function ChatArea({
       <ChatInputBar
         isLight={isLight} textCol={textCol} inputBg={inputBg} input={input} setInput={setInput}
         imageMode={imageMode} setImageMode={setImageMode} attachment={attachment} setAttachment={setAttachment}
-        handleFileChange={handleFileChange} handleSend={handleSend}
+        handleFileChange={handleFileChange} handleSend={handleSend} onOpenLive={onOpenLive}
       />
     </main>
   );

@@ -33,7 +33,6 @@ export default function ChatInputBar({
       )}
 
       <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-        {/* SOL DIŞTA AYRI ÇEMBER İÇİNDE BÜYÜK NECO LIVE CHAT BUTONU */}
         <button
           type="button"
           onClick={onOpenLive}
@@ -50,10 +49,11 @@ export default function ChatInputBar({
             justifyContent: 'center',
             cursor: 'pointer',
             flexShrink: 0,
+            padding: 0,
             boxShadow: isLight ? '0 2px 8px rgba(0,0,0,0.08)' : '0 0 14px rgba(56, 189, 248, 0.25)'
           }}
         >
-          <IconHeadphones size={26} />
+          <IconHeadphones size={33} />
         </button>
 
         <div style={{ flex: 1, display: 'flex', alignItems: 'center', border: `2px solid ${textCol}`, borderRadius: '999px', padding: '5px 12px', backgroundColor: inputBg, minWidth: 0 }}>

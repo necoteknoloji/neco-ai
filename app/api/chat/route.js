@@ -20,7 +20,7 @@ export async function POST(req) {
     const aiStyle = body.aiStyle || 'dogal';
     const aiMode = body.aiMode || 'genel';
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
-    const recentMessages = rawMessages.slice(-6);
+    const recentMessages = rawMessages.slice(-8);
     const lastMsg = recentMessages[recentMessages.length - 1];
     const hasImage = Boolean(lastMsg?.attachment?.content?.startsWith('data:image/'));
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
@@ -29,6 +29,15 @@ export async function POST(req) {
       const sonuc = await gorselIncele(lastMsg.attachment.content, userQuestion);
       if (sonuc.ok) return NextResponse.json({ reply: metinTemizle(sonuc.text) });
       return NextResponse.json({ reply: sonuc.error }, { status: 500 });
+    }
+
+    const simdi = new Date();
+    const turkiyeSaati = simdi.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
+    const bugun = simdi.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+
+    // Doğrudan saat veya tarih sorulursa anında kesin bilgi ver
+    if (/^(saat kaç|saat kac|şu an saat kaç|su an saat kac|saati söyle|bugün ayın kaçı|bugün günlerden ne|tarih ne)[!?. ]*$/i.test(userQuestion)) {
+      return NextResponse.json({ reply: `Şu an Türkiye saati ile ${turkiyeSaati}, tarih ise ${bugun}.` });
     }
 
     const hesapSonucu = dahiliHesapMakinesi(userQuestion);
@@ -50,8 +59,7 @@ export async function POST(req) {
     }
 
     const tdkSorusuMu = /(tdk|sözlük|anlamı nedir|ne demek|nasıl yazılır|yazım hatası|yazımını düzelt|noktalama|imla)/i.test(userQuestion);
-    const guncelVeriSorusuMu = /(bugün|güncel|haber|dolar|euro|altın|borsa|hava durumu|maç|kaç tl|fiyatı|2025|2026|2027)/i.test(userQuestion);
-    const bugun = new Date().toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
+    const aramaIstegiMi = /(web\s*de|webde|internette|araştır|ara|güncel|haber|dolar|euro|altın|borsa|hava|maç|kaç tl|fiyatı|kimdir|nedir|nerede|son durum|2025|2026|2027)/i.test(userQuestion);
 
     let ekBilgi = '';
     if (tdkSorusuMu) {
@@ -59,7 +67,10 @@ export async function POST(req) {
       const hedefKelime = tirnakIci ? tirnakIci[1] : userQuestion.replace(/(tdk|göre|kelimesinin|anlamı|nedir|ne demek|nasıl yazılır|\?)/gi, '').trim().split(' ')[0];
       if (hedefKelime && hedefKelime.length > 1) ekBilgi = await tdkSozlukSorgula(hedefKelime);
     }
-    if (!ekBilgi && guncelVeriSorusuMu) ekBilgi = await webAramasiYap(userQuestion);
+    if (!ekBilgi && aramaIstegiMi) {
+      const temizSorgu = userQuestion.replace(/(web\s*de\s*ara|webde\s*ara|internette\s*araştır|araştır)/gi, '').trim() || userQuestion;
+      ekBilgi = await webAramasiYap(temizSorgu);
+    }
 
     const modNotlari = {
       genel: '',
@@ -73,7 +84,11 @@ export async function POST(req) {
 
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
-      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Bugünün tarihi: ${bugun}.${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu} Kullanıcı bilgi yarışması veya oyun isterse puanlı sorular sor. Türk ve İslam kültürüne saygılı ol, bilmediğin kişiler hakkında bilgi uydurma. Yıldız veya kare işareti kullanmadan doğrudan soruya cevap ver.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Şu anki tarih: ${bugun}, Türkiye saati: ${turkiyeSaati}.${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu}
+KURALLAR:
+- Önceki mesajlarda sorduğun soruları ve konuşma bağlamını mutlaka hatırla.
+- Eğer sana [İNTERNET SONUÇLARI] verildiyse cevabını mutlaka bu güncel verilere dayandır.
+- Emin olmadığın bilgiyi uydurma. Türk ve İslam kültürüne saygılı ol. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
     const cleanHistory = [];
     for (const m of recentMessages) {
@@ -90,28 +105,22 @@ export async function POST(req) {
       }
     }
 
-    const hatalar = [];
-
-    // 1. ÖNCELİK: GROQ
     if (process.env.GROQ_API_KEY) {
       for (const model of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
         try {
           const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
             method: 'POST',
             headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+            body: JSON.stringify({ model, temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
           });
           if (res.ok) {
             const data = await res.json();
             return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-          } else {
-            hatalar.push(`K1:${res.status}`);
           }
-        } catch (e) { hatalar.push('K1:ERR'); }
+        } catch (e) {}
       }
     }
 
-    // 2. ÖNCELİK: GEMINI 2.5 FLASH
     if (process.env.GEMINI_API_KEY) {
       try {
         const apiKey = process.env.GEMINI_API_KEY.trim();
@@ -122,20 +131,17 @@ export async function POST(req) {
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
             contents: cleanHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.3, maxOutputTokens: 1024 }
+            generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
           }),
         });
         if (res.ok) {
           const data = await res.json();
           const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
           if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
-        } else {
-          hatalar.push(`K2:${res.status}`);
         }
-      } catch (e) { hatalar.push('K2:ERR'); }
+      } catch (e) {}
     }
 
-    // 3. ÖNCELİK: CLOUDFLARE WORKERS AI (Zaten aktif anahtarın)
     if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) {
       try {
         const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID.trim();
@@ -150,30 +156,25 @@ export async function POST(req) {
           const data = await res.json();
           const txt = data?.result?.response;
           if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
-        } else {
-          hatalar.push(`K3:${res.status}`);
         }
-      } catch (e) { hatalar.push('K3:ERR'); }
+      } catch (e) {}
     }
 
-    // 4. ÖNCELİK: NVIDIA NIM
     if (process.env.NVIDIA_API_KEY) {
       try {
         const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
           method: 'POST',
           headers: { 'Authorization': `Bearer ${process.env.NVIDIA_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.3, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+          body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
         });
         if (res.ok) {
           const data = await res.json();
           return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-        } else {
-          hatalar.push(`K4:${res.status}`);
         }
-      } catch (e) { hatalar.push('K4:ERR'); }
+      } catch (e) {}
     }
 
-    return NextResponse.json({ reply: `Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz? [${hatalar.join(' | ')}]` }, { status: 500 });
+    return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
   } catch (error) {
     return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
   }

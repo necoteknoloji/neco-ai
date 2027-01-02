@@ -3,6 +3,8 @@ import { dahiliHesapMakinesi, tdkSozlukSorgula, webAramasiYap } from './tools';
 import { gorselIncele } from './vision';
 import { yanitUret } from './llm';
 
+const istekKaydi = new Map();
+
 function metinTemizle(metin) {
   if (!metin) return metin;
   return metin
@@ -14,6 +16,21 @@ function metinTemizle(metin) {
 
 export async function POST(req) {
   try {
+    // IP bazlı spam ve kota koruması (Dakikada en fazla 25 istek)
+    const ip = req.headers.get('x-forwarded-for') || 'yerel';
+    const simdiMs = Date.now();
+    const kayit = istekKaydi.get(ip) || { sayac: 0, baslangic: simdiMs };
+    if (simdiMs - kayit.baslangic > 60000) {
+      kayit.sayac = 1;
+      kayit.baslangic = simdiMs;
+    } else {
+      kayit.sayac += 1;
+    }
+    istekKaydi.set(ip, kayit);
+    if (kayit.sayac > 25) {
+      return NextResponse.json({ reply: 'Çok hızlı istek gönderdiniz. Lütfen birkaç saniye bekleyip tekrar deneyin.' }, { status: 429 });
+    }
+
     const body = await req.json();
     const userName = (body.userName || '').trim();
     const aiStyle = body.aiStyle || 'dogal';
@@ -48,7 +65,6 @@ export async function POST(req) {
       return NextResponse.json({ reply: `Şu an Türkiye saati ile ${turkiyeSaati}, tarih ise ${bugun}.` });
     }
 
-    // Yazılı modda sesle ilgili herhangi bir soru gelirse (noktalama olsa da olmasa da) doğrudan senin cümleni verir
     if (!isLive && /(alo+|beni duyuyor|sesim geliyor|duyuyor musun|sesimi duyuyor|sesim geliyo)/i.test(userQuestion)) {
       return NextResponse.json({
         reply: "Hayır duymuyorum. Duymam için Live Modu'na geçmeniz gerekiyor, ama isterseniz sizi duymadan yazılı olarak devam edebiliriz."
@@ -103,10 +119,11 @@ export async function POST(req) {
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
       : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Şu anki tarih: ${bugun}, Türkiye saati: ${turkiyeSaati}.${modDurumu}${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu}
-KURALLAR:
+KESİN DOĞRULUK KURALLARI:
+- Asla tarihi olayları, yer adlarını veya kişileri uydurma; yalnızca kesin olarak doğrulanmış tarihsel ve bilimsel gerçekleri yaz.
 - Önceki mesajlarda sorduğun soruları ve konuşma bağlamını mutlaka hatırla.
 - Eğer sana [İNTERNET SONUÇLARI] verildiyse cevabını mutlaka bu güncel verilere dayandır.
-- Emin olmadığın bilgiyi uydurma. Türk ve İslam kültürüne saygılı ol. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
+- Türk ve İslam kültürüne saygılı ol. Yıldız (*) veya kare (#) kullanma.${ekBilgi ? `\n\n[İNTERNET SONUÇLARI]:\n${ekBilgi}` : ''}`;
 
     const cleanHistory = [];
     for (const m of recentMessages) {

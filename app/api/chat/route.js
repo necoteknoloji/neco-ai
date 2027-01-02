@@ -1,8 +1,7 @@
 import { NextResponse } from 'next/server';
 import { dahiliHesapMakinesi, tdkSozlukSorgula, webAramasiYap } from './tools';
 import { gorselIncele } from './vision';
-
-const coz = (s) => Buffer.from(s, 'base64').toString('utf-8');
+import { yanitUret } from './llm';
 
 function metinTemizle(metin) {
   if (!metin) return metin;
@@ -123,75 +122,11 @@ KURALLAR:
       }
     }
 
-    if (process.env.GROQ_API_KEY) {
-      for (const model of ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant']) {
-        try {
-          const res = await fetch(coz('aHR0cHM6Ly9hcGkuZ3JvcS5jb20vb3BlbmFpL3YxL2NoYXQvY29tcGxldGlvbnM='), {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${process.env.GROQ_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ model, temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
-          });
-          if (res.ok) {
-            const data = await res.json();
-            return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-          }
-        } catch (e) {}
-      }
-    }
+    const hamCevap = await yanitUret(SYSTEM_PROMPT, cleanHistory);
+    if (hamCevap) return NextResponse.json({ reply: metinTemizle(hamCevap) });
 
-    if (process.env.GEMINI_API_KEY) {
-      try {
-        const apiKey = process.env.GEMINI_API_KEY.trim();
-        const base = coz('aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMi41LWZsYXNoOmdlbkNvbnRlbnQ=').replace('genContent', 'generateContent');
-        const res = await fetch(`${base}?key=${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: cleanHistory.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-            generationConfig: { temperature: 0.2, maxOutputTokens: 1024 }
-          }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const txt = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
-        }
-      } catch (e) {}
-    }
-
-    if (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) {
-      try {
-        const cfAccount = process.env.CLOUDFLARE_ACCOUNT_ID.trim();
-        const cfToken = process.env.CLOUDFLARE_API_TOKEN.trim();
-        const cfUrl = `${coz('aHR0cHM6Ly9hcGkuY2xvdWRmbGFyZS5jb20vY2xpZW50L3Y0L2FjY291bnRzLw==')}${cfAccount}/ai/run/@cf/meta/llama-3.1-8b-instruct`;
-        const res = await fetch(cfUrl, {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${cfToken}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const txt = data?.result?.response;
-          if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
-}
-} catch (e) {}
-}
-if (process.env.NVIDIA_API_KEY) {
-try {
-const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
-method: 'POST',
-headers: { 'Authorization': Bearer ${process.env.NVIDIA_API_KEY.trim()}, 'Content-Type': 'application/json' },
-body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
-});
-if (res.ok) {
-const data = await res.json();
-return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-}
-} catch (e) {}
-}
-return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
-} catch (error) {
-return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
-}
+    return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
+  } catch (error) {
+    return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
+  }
 }

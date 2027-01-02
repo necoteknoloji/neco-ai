@@ -24,7 +24,7 @@ export default function Home() {
       />
       <ChatArea
         theme={logic.theme} setMobileOpen={setMobileOpen} activeView={logic.activeView}
-        currentChat={logic.currentChat} allLibraryImages={logic.allLibraryImages}
+        chats={logic.chats} currentChat={logic.currentChat} allLibraryImages={logic.allLibraryImages}
         displayName={logic.displayName} loading={logic.loading} loadingText={logic.loadingText}
         imageMode={logic.imageMode} input={logic.input} setInput={logic.setInput}
         attachment={logic.attachment} setAttachment={logic.setAttachment}

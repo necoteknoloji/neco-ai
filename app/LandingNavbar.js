@@ -1,0 +1,63 @@
+'use client';
+import Link from 'next/link';
+
+export default function LandingNavbar({ activePage }) {
+  return (
+    <header style={{
+      width: '100%',
+      backgroundColor: '#020617',
+      padding: '12px 20px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderBottom: '1px solid rgba(255,255,255,0.08)',
+      position: 'sticky',
+      top: 0,
+      zIndex: 50
+    }}>
+      <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
+        <img src="/icon.png" alt="NECO AI" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
+        <span style={{ color: '#fff', fontWeight: '800', fontSize: '20px', letterSpacing: '2px' }}>NECO ΛI</span>
+      </Link>
+
+      <nav style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <Link href="/indir" style={{
+          color: '#fff',
+          textDecoration: 'none',
+          fontWeight: '800',
+          fontSize: '13px',
+          padding: '7px 16px',
+          borderRadius: '999px',
+          border: activePage === 'indir' ? '2px solid #ffffff' : '2px solid transparent'
+        }}>
+          İNDİR
+        </Link>
+
+        <Link href="/hakkimizda" style={{
+          color: '#fff',
+          textDecoration: 'none',
+          fontWeight: '800',
+          fontSize: '13px',
+          padding: '7px 16px',
+          borderRadius: '999px',
+          border: activePage === 'hakkimizda' ? '2px solid #ffffff' : '2px solid transparent'
+        }}>
+          HAKKIMIZDA
+        </Link>
+
+        <Link href="/sohbet" style={{
+          color: '#ffffff',
+          textDecoration: 'none',
+          fontWeight: '800',
+          fontSize: '13px',
+          padding: '8px 18px',
+          borderRadius: '999px',
+          background: 'linear-gradient(135deg, #3b82f6 0%, #9333ea 100%)',
+          boxShadow: '0 0 16px rgba(147, 51, 234, 0.45)'
+        }}>
+          SOHBET ET
+        </Link>
+      </nav>
+    </header>
+  );
+}

@@ -24,7 +24,7 @@ export default function ChatInputBar({
   };
 
   return (
-    <div style={{ padding: '8px 12px 14px', maxWidth: '860px', width: '100%', margin: '0 auto', flexShrink: 0, position: 'relative', zIndex: 30 }}>
+    <div style={{ padding: '8px 12px 10px', maxWidth: '860px', width: '100%', margin: '0 auto', flexShrink: 0, position: 'relative', zIndex: 30 }}>
       {attachment && (
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: isLight ? '#e2e8f0' : '#1e293b', padding: '5px 10px', borderRadius: '10px', fontSize: '12px', marginBottom: '6px' }}>
           <IconPaperclip /> <span>{attachment.name}</span>
@@ -52,7 +52,7 @@ export default function ChatInputBar({
           </button>
 
           <button type="button" onClick={onOpenLive} title="NECO Live Chat (Karşılıklı Konuşma)" style={{ background: 'none', border: 'none', color: '#38bdf8', cursor: 'pointer', padding: '0 6px', display: 'flex', alignItems: 'center' }}>
-            <IconHeadphones size={19} />
+            <IconHeadphones size={20} />
           </button>
 
           <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '999px', border: `2px solid ${textCol}`, cursor: 'pointer', backgroundColor: imageMode ? textCol : 'transparent', color: imageMode ? inputBg : textCol, fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
@@ -65,11 +65,10 @@ export default function ChatInputBar({
         </button>
       </form>
 
-      {input.length > 0 && (
-        <div style={{ textAlign: 'right', fontSize: '10px', color: '#64748b', marginTop: '3px', paddingRight: '38px' }}>
-          {input.length} karakter
-        </div>
-      )}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', color: '#64748b', marginTop: '4px', padding: '0 14px' }}>
+        <span>NECO AI hata yapabilir, önemli bilgileri kontrol ediniz.</span>
+        {input.length > 0 && <span>{input.length} karakter</span>}
+      </div>
     </div>
   );
 }

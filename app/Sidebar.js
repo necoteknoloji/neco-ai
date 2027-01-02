@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { IconLibrary } from './Icons';
 import SidebarChatList from './SidebarChatList';
 import SidebarFooter from './SidebarFooter';
@@ -40,10 +41,18 @@ export default function Sidebar({
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: isExpanded ? 'space-between' : 'center', padding: '4px', marginBottom: '14px' }}>
-            <div onClick={() => { handleNewChat(); setMobileOpen(false); setMobileMini(false); }} style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
-              <img src="/icon.png" alt="N" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Link href="/" title="Ana Sayfaya Dön" style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                <img src="/icon.png" alt="Ana Sayfa" style={{ width: '38px', height: '38px', borderRadius: '50%', objectFit: 'cover' }} />
+              </Link>
               {isExpanded && (
-                <img src="/wordmark.png" alt="NECO AI" style={{ height: '52px', width: '140px', objectFit: 'cover', mixBlendMode: isLight ? 'difference' : 'screen' }} />
+                <img
+                  src="/wordmark.png"
+                  alt="Yeni Sohbet"
+                  title="Yeni Sohbet Başlat"
+                  onClick={() => { handleNewChat(); setMobileOpen(false); setMobileMini(false); }}
+                  style={{ height: '52px', width: '140px', objectFit: 'cover', mixBlendMode: isLight ? 'difference' : 'screen', cursor: 'pointer' }}
+                />
               )}
             </div>
             {mobileOpen && isExpanded && (

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import LandingNavbar from './LandingNavbar';
 
 const TurkishFlagInline = () => (
-  <svg width="32" height="22" viewBox="0 0 1200 800" style={{ verticalAlign: 'middle', marginLeft: '8px' }}>
+  <svg width="34" height="24" viewBox="0 0 1200 800" style={{ verticalAlign: 'middle', marginLeft: '8px' }}>
     <rect width="1200" height="800" fill="#E30A17" />
     <circle cx="425" cy="400" r="200" fill="#ffffff" />
     <circle cx="475" cy="400" r="160" fill="#E30A17" />
@@ -29,26 +29,26 @@ export default function HomePage() {
     }}>
       <LandingNavbar activePage="home" />
 
-      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '24px 16px' }}>
+      <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '16px' }}>
         <img
           src="/wordmark.png"
           alt="NECO AI"
           style={{
-            width: 'clamp(260px, 55vw, 460px)',
+            width: 'clamp(320px, 68vw, 580px)',
             height: 'auto',
-            maxHeight: '130px',
-            objectFit: 'contain',
+            maxHeight: '195px',
+            objectFit: 'cover',
             mixBlendMode: 'screen',
-            marginBottom: '6px'
+            marginBottom: '4px'
           }}
         />
 
         <p style={{
-          fontSize: 'clamp(22px, 4.5vw, 38px)',
-          fontWeight: '800',
+          fontSize: 'clamp(28px, 5.5vw, 50px)',
+          fontWeight: '900',
           margin: '0 0 28px',
           color: 'transparent',
-          WebkitTextStroke: '1.5px #ffffff',
+          WebkitTextStroke: '1.8px #ffffff',
           letterSpacing: '1px'
         }}>
           Sınırları Aşan Yapay Zeka.
@@ -68,9 +68,9 @@ export default function HomePage() {
             backgroundColor: '#020617',
             color: '#ffffff',
             textDecoration: 'none',
-            padding: '12px 26px',
+            padding: '13px 28px',
             fontWeight: '800',
-            fontSize: '14px',
+            fontSize: '15px',
             lineHeight: '1.2',
             display: 'flex',
             flexDirection: 'column',
@@ -85,15 +85,15 @@ export default function HomePage() {
             backgroundColor: '#ffffff',
             color: '#020617',
             textDecoration: 'none',
-            padding: '12px 28px',
+            padding: '13px 30px',
             fontWeight: '900',
-            fontSize: '24px',
+            fontSize: '26px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px'
           }}>
             <span>İndir</span>
-            <span style={{ fontSize: '26px', fontWeight: '400' }}>↗</span>
+            <span style={{ fontSize: '28px', fontWeight: '400' }}>↗</span>
           </Link>
         </div>
 
@@ -101,19 +101,19 @@ export default function HomePage() {
           backgroundColor: '#E30A17',
           color: '#ffffff',
           fontWeight: '900',
-          fontSize: 'clamp(18px, 3.5vw, 28px)',
-          padding: '6px 18px',
+          fontSize: 'clamp(20px, 3.8vw, 30px)',
+          padding: '7px 20px',
           borderRadius: '4px',
           display: 'inline-flex',
           alignItems: 'center',
-          boxShadow: '0 4px 16px rgba(227, 10, 23, 0.4)'
+          boxShadow: '0 4px 16px rgba(227, 10, 23, 0.45)'
         }}>
           <span>%100 YERLİ, MİLLİ</span>
           <TurkishFlagInline />
         </div>
       </main>
 
-      <footer style={{ padding: '14px 22px', textAlign: 'right', fontStyle: 'italic', fontWeight: '700', fontSize: '15px', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
+      <footer style={{ padding: '12px 22px', textAlign: 'right', fontStyle: 'italic', fontWeight: '700', fontSize: '15px', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
         By Necmeddin Ethem ERDOĞAN
       </footer>
     </div>

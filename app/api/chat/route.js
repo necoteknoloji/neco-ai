@@ -22,20 +22,29 @@ export async function POST(req) {
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
     const recentMessages = rawMessages.slice(-8);
     const lastMsg = recentMessages[recentMessages.length - 1];
-    const hasImage = Boolean(lastMsg?.attachment?.content?.startsWith('data:image/'));
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
-    if (hasImage) {
-      const sonuc = await gorselIncele(lastMsg.attachment.content, userQuestion);
+    // Son mesajda veya hemen önceki mesajda görsel varsa görsel analizini çalıştır
+    const directImage = lastMsg?.attachment?.content?.startsWith('data:image/') ? lastMsg.attachment.content : null;
+    const prevImageMsg = !directImage && recentMessages.length >= 2
+      ? [...recentMessages].reverse().find(m => m.attachment?.content?.startsWith('data:image/'))
+      : null;
+
+    if (directImage) {
+      const sonuc = await gorselIncele(directImage, userQuestion);
       if (sonuc.ok) return NextResponse.json({ reply: metinTemizle(sonuc.text) });
       return NextResponse.json({ reply: sonuc.error }, { status: 500 });
+    }
+
+    if (prevImageMsg && /(bu görsel|resim|fotoğraf|yazı|orada|üstünde|rengi|arkada|kim var|ne yazıyor)/i.test(userQuestion)) {
+      const sonuc = await gorselIncele(prevImageMsg.attachment.content, userQuestion);
+      if (sonuc.ok) return NextResponse.json({ reply: metinTemizle(sonuc.text) });
     }
 
     const simdi = new Date();
     const turkiyeSaati = simdi.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul', hour: '2-digit', minute: '2-digit' });
     const bugun = simdi.toLocaleDateString('tr-TR', { timeZone: 'Europe/Istanbul', day: 'numeric', month: 'long', year: 'numeric', weekday: 'long' });
 
-    // Doğrudan saat veya tarih sorulursa anında kesin bilgi ver
     if (/^(saat kaç|saat kac|şu an saat kaç|su an saat kac|saati söyle|bugün ayın kaçı|bugün günlerden ne|tarih ne)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: `Şu an Türkiye saati ile ${turkiyeSaati}, tarih ise ${bugun}.` });
     }
@@ -168,14 +177,12 @@ KURALLAR:
           body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
         });
         if (res.ok) {
-          const data = await res.json();
-          return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
-        }
-      } catch (e) {}
-    }
-
-    return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
-  } catch (error) {
-    return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
-  }
+          const data = await res.json();return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+}
+} catch (e) {}
+}
+return NextResponse.json({ reply: "Şu an kısa bir yoğunluk var, lütfen tekrar dener misiniz?" }, { status: 500 });
+} catch (error) {
+return NextResponse.json({ reply: "Sistem hatası oluştu." }, { status: 500 });
+}
 }

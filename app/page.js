@@ -3,7 +3,7 @@ import Link from 'next/link';
 import LandingNavbar from './LandingNavbar';
 
 const TurkishFlagInline = () => (
-  <svg width="32" height="22" viewBox="0 0 1200 800" style={{ verticalAlign: 'middle', marginLeft: '6px' }}>
+  <svg width="32" height="22" viewBox="0 0 1200 800" style={{ verticalAlign: 'middle', marginLeft: '8px' }}>
     <rect width="1200" height="800" fill="#E30A17" />
     <circle cx="425" cy="400" r="200" fill="#ffffff" />
     <circle cx="475" cy="400" r="160" fill="#E30A17" />
@@ -18,7 +18,10 @@ export default function HomePage() {
       display: 'flex',
       flexDirection: 'column',
       justifyContent: 'space-between',
-      background: 'radial-gradient(circle at 20% 50%, #38bdf8 0%, #3b82f6 35%, #8b5cf6 70%, #c084fc 100%)',
+      backgroundColor: '#030712',
+      backgroundImage: "url('/bg-gradient.png')",
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
       color: '#ffffff',
       fontFamily: 'system-ui, -apple-system, sans-serif',
       position: 'relative',
@@ -27,9 +30,18 @@ export default function HomePage() {
       <LandingNavbar activePage="home" />
 
       <main style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '24px 16px' }}>
-        <h1 style={{ fontSize: 'clamp(44px, 8vw, 76px)', fontWeight: '900', letterSpacing: '6px', margin: '0 0 8px', textShadow: '0 4px 20px rgba(0,0,0,0.18)' }}>
-          NECO ΛI
-        </h1>
+        <img
+          src="/wordmark.png"
+          alt="NECO AI"
+          style={{
+            width: 'clamp(260px, 55vw, 460px)',
+            height: 'auto',
+            maxHeight: '130px',
+            objectFit: 'contain',
+            mixBlendMode: 'screen',
+            marginBottom: '6px'
+          }}
+        />
 
         <p style={{
           fontSize: 'clamp(22px, 4.5vw, 38px)',
@@ -42,14 +54,13 @@ export default function HomePage() {
           Sınırları Aşan Yapay Zeka.
         </p>
 
-        {/* Birleşik ŞİMDİ SOHBET ET | İndir ↗ Hap Butonu */}
         <div style={{
           display: 'inline-flex',
           alignItems: 'stretch',
           borderRadius: '999px',
           border: '3px solid #020617',
           overflow: 'hidden',
-          boxShadow: '0 10px 30px rgba(0,0,0,0.25)',
+          boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
           marginBottom: '22px',
           maxWidth: '95%'
         }}>
@@ -86,7 +97,6 @@ export default function HomePage() {
           </Link>
         </div>
 
-        {/* Kırmızı %100 YERLİ, MİLLİ 🇹🇷 Şeridi */}
         <div style={{
           backgroundColor: '#E30A17',
           color: '#ffffff',
@@ -103,7 +113,7 @@ export default function HomePage() {
         </div>
       </main>
 
-      <footer style={{ padding: '14px 22px', textAlign: 'right', fontStyle: 'italic', fontWeight: '700', fontSize: '15px', textShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>
+      <footer style={{ padding: '14px 22px', textAlign: 'right', fontStyle: 'italic', fontWeight: '700', fontSize: '15px', textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
         By Necmeddin Ethem ERDOĞAN
       </footer>
     </div>

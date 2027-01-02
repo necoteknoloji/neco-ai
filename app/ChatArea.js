@@ -1,7 +1,8 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
-import { IconImageSpark, IconSend, IconPaperclip, IconMic, IconDownload } from './Icons';
+import { IconDownload } from './Icons';
 import MessageView from './MessageView';
+import ChatInputBar from './ChatInputBar';
 
 const ThinkingOrb = ({ statusText, isLight }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -19,14 +20,19 @@ const TurkishFlag = () => (
   </svg>
 );
 
+const ONERI_SORULAR = [
+  'Sivas hakkında kısa bilgi ver',
+  '2500 sayısının %18 oranı kaçtır?',
+  'Bana basit bir Python hesap makinesi yaz',
+  'Bugün güncel dolar ve altın ne kadar?'
+];
+
 export default function ChatArea({
   theme, setMobileOpen, activeView, currentChat, allLibraryImages, displayName, loading, loadingText, imageMode,
   input, setInput, attachment, setAttachment, handleFileChange, handleSend, handleRegenerate, handleExportChat, setImageMode
 }) {
   const [copiedMsgIdx, setCopiedMsgIdx] = useState(null);
   const [demoDismissed, setDemoDismissed] = useState(false);
-  const [listening, setListening] = useState(false);
-  const fileInputRef = useRef(null);
   const messagesEndRef = useRef(null);
 
   const isLight = theme === 'light';
@@ -43,20 +49,6 @@ export default function ChatArea({
     navigator.clipboard.writeText(text);
     setCopiedMsgIdx(idx);
     setTimeout(() => setCopiedMsgIdx(null), 2000);
-  };
-
-  const startVoiceInput = () => {
-    const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-    if (!SpeechRec) return;
-    const rec = new SpeechRec();
-    rec.lang = 'tr-TR';
-    rec.onstart = () => setListening(true);
-    rec.onend = () => setListening(false);
-    rec.onresult = (e) => {
-      const spoken = e.results[0][0].transcript;
-      setInput(prev => (prev ? `${prev} ${spoken}` : spoken));
-    };
-    rec.start();
   };
 
   const msgs = currentChat?.messages || [];
@@ -107,11 +99,19 @@ export default function ChatArea({
           </div>
         ) : !currentChat ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', padding: '0 12px' }}>
-            <img src="/icon.png" alt="NECO AI" style={{ width: '92px', height: '92px', borderRadius: '50%', objectFit: 'cover', marginBottom: '4px', boxShadow: '0 0 28px rgba(56, 189, 248, 0.35)' }} />
-            <img src="/wordmark.png" alt="NECO AI" style={{ height: '74px', width: '230px', objectFit: 'cover', mixBlendMode: isLight ? 'difference' : 'screen', marginBottom: '4px' }} />
-            <div style={{ fontSize: '19px', fontWeight: 'bold', lineHeight: '1.4' }}>
+            <img src="/icon.png" alt="NECO AI" style={{ width: '88px', height: '88px', borderRadius: '50%', objectFit: 'cover', marginBottom: '4px', boxShadow: '0 0 28px rgba(56, 189, 248, 0.35)' }} />
+            <img src="/wordmark.png" alt="NECO AI" style={{ height: '70px', width: '220px', objectFit: 'cover', mixBlendMode: isLight ? 'difference' : 'screen', marginBottom: '4px' }} />
+            <div style={{ fontSize: '19px', fontWeight: 'bold', lineHeight: '1.4', marginBottom: '18px' }}>
               <div>Hoş Geldin,</div>
               <div>Nasılsın {displayName}</div>
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '8px', maxWidth: '560px' }}>
+              {ONERI_SORULAR.map((soru, idx) => (
+                <button key={idx} type="button" onClick={() => setInput(soru)} style={{
+                  padding: '7px 13px', borderRadius: '999px', fontSize: '12px', cursor: 'pointer',
+                  border: `1px solid ${borderCol}`, backgroundColor: isLight ? '#ffffff' : '#0f172a', color: textCol
+                }}>{soru}</button>
+              ))}
             </div>
           </div>
         ) : (
@@ -125,30 +125,11 @@ export default function ChatArea({
         )}
       </div>
 
-      <div style={{ padding: '10px 12px 16px', maxWidth: '860px', width: '100%', margin: '0 auto', flexShrink: 0, position: 'relative', zIndex: 30 }}>
-        {attachment && (
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', backgroundColor: isLight ? '#e2e8f0' : '#1e293b', padding: '5px 10px', borderRadius: '10px', fontSize: '12px', marginBottom: '6px' }}>
-            <IconPaperclip /> <span>{attachment.name}</span>
-            <button type="button" onClick={() => setAttachment(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer' }}>✕</button>
-          </div>
-        )}
-        <form onSubmit={handleSend} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', border: `2px solid ${textCol}`, borderRadius: '999px', padding: '5px 12px', backgroundColor: inputBg, minWidth: 0 }}>
-            <input type="file" ref={fileInputRef} onChange={handleFileChange} style={{ display: 'none' }} />
-            <button type="button" onClick={() => fileInputRef.current?.click()} style={{ background: 'none', border: 'none', color: textCol, fontSize: '26px', fontWeight: 'bold', cursor: 'pointer', padding: '0 6px', lineHeight: '1' }}>+</button>
-            <input type="text" inputMode="text" autoComplete="off" value={input} onChange={(e) => setInput(e.target.value)} placeholder={listening ? 'Dinleniyor...' : (imageMode ? 'Çizilecek görseli tarif et...' : "Neco'ya Sor...")} style={{ flex: 1, background: 'none', border: 'none', color: textCol, fontSize: '16px', outline: 'none', padding: '8px 6px', minWidth: 0, WebkitAppearance: 'none' }} />
-            <button type="button" onClick={startVoiceInput} title="Sesli Sor" style={{ background: 'none', border: 'none', color: listening ? '#ef4444' : textCol, cursor: 'pointer', padding: '0 6px', display: 'flex', alignItems: 'center' }}>
-              <IconMic size={18} />
-            </button>
-          <button type="button" onClick={() => setImageMode(!imageMode)} style={{ display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 10px', borderRadius: '999px', border: 2px solid ${textCol}, cursor: 'pointer', backgroundColor: imageMode ? textCol : 'transparent', color: imageMode ? inputBg : textCol, fontWeight: 'bold', fontSize: '12px', flexShrink: 0 }}>
-{imageMode ? 'ON' : 'OFF'}
-
-
-<button type="submit" style={{ background: 'none', border: 'none', color: textCol, cursor: 'pointer', padding: '6px', display: 'flex', alignItems: 'center' }}>
-
-
-
-
-
-);
+      <ChatInputBar
+        isLight={isLight} textCol={textCol} inputBg={inputBg} input={input} setInput={setInput}
+        imageMode={imageMode} setImageMode={setImageMode} attachment={attachment} setAttachment={setAttachment}
+        handleFileChange={handleFileChange} handleSend={handleSend}
+      />
+    </main>
+  );
 }

@@ -17,7 +17,7 @@ export default function LandingNavbar({ activePage }) {
     }}>
       <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '8px', textDecoration: 'none' }}>
         <img src="/icon.png" alt="NECO AI" style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }} />
-        <img src="/wordmark.png" alt="NECO AI" style={{ height: '44px', width: '130px', objectFit: 'cover', mixBlendMode: 'screen' }} />
+        <img src="/wordmark.png" alt="NECO AI" style={{ height: '48px', width: '145px', objectFit: 'cover', mixBlendMode: 'screen' }} />
       </Link>
 
       <nav style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
@@ -48,12 +48,16 @@ export default function LandingNavbar({ activePage }) {
         <Link href="/sohbet" style={{
           color: '#ffffff',
           textDecoration: 'none',
-          fontWeight: '800',
+          fontWeight: '900',
           fontSize: '13px',
           padding: '8px 18px',
           borderRadius: '999px',
-          background: 'linear-gradient(135deg, #3b82f6 0%, #9333ea 100%)',
-          boxShadow: '0 0 16px rgba(147, 51, 234, 0.45)'
+          backgroundImage: "url('/bg-gradient.png')",
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          border: '1.5px solid rgba(255,255,255,0.5)',
+          textShadow: '0 1px 4px rgba(0,0,0,0.6)',
+          boxShadow: '0 0 16px rgba(56, 189, 248, 0.4)'
         }}>
           SOHBET ET
         </Link>

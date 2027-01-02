@@ -3,7 +3,7 @@ import Link from 'next/link';
 import LandingNavbar from './LandingNavbar';
 
 const TurkishFlagInline = () => (
-  <svg width="34" height="24" viewBox="0 0 1200 800" style={{ verticalAlign: 'middle', marginLeft: '8px' }}>
+  <svg width="46" height="32" viewBox="0 0 1200 800" style={{ verticalAlign: 'middle', marginLeft: '10px', borderRadius: '2px' }}>
     <rect width="1200" height="800" fill="#E30A17" />
     <circle cx="425" cy="400" r="200" fill="#ffffff" />
     <circle cx="475" cy="400" r="160" fill="#E30A17" />
@@ -102,7 +102,7 @@ export default function HomePage() {
           color: '#ffffff',
           fontWeight: '900',
           fontSize: 'clamp(20px, 3.8vw, 30px)',
-          padding: '7px 20px',
+          padding: '8px 22px',
           borderRadius: '4px',
           display: 'inline-flex',
           alignItems: 'center',

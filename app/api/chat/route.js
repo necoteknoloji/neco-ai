@@ -19,12 +19,12 @@ export async function POST(req) {
     const userName = (body.userName || '').trim();
     const aiStyle = body.aiStyle || 'dogal';
     const aiMode = body.aiMode || 'genel';
+    const isLive = Boolean(body.isLive);
     const rawMessages = Array.isArray(body.messages) ? body.messages : [{ role: 'user', text: body.message || '' }];
     const recentMessages = rawMessages.slice(-8);
     const lastMsg = recentMessages[recentMessages.length - 1];
     const userQuestion = (lastMsg?.text || lastMsg?.content || '').trim();
 
-    // Son mesajda veya hemen önceki mesajda görsel varsa görsel analizini çalıştır
     const directImage = lastMsg?.attachment?.content?.startsWith('data:image/') ? lastMsg.attachment.content : null;
     const prevImageMsg = !directImage && recentMessages.length >= 2
       ? [...recentMessages].reverse().find(m => m.attachment?.content?.startsWith('data:image/'))
@@ -47,6 +47,12 @@ export async function POST(req) {
 
     if (/^(saat kaç|saat kac|şu an saat kaç|su an saat kac|saati söyle|bugün ayın kaçı|bugün günlerden ne|tarih ne)[!?. ]*$/i.test(userQuestion)) {
       return NextResponse.json({ reply: `Şu an Türkiye saati ile ${turkiyeSaati}, tarih ise ${bugun}.` });
+    }
+
+    if (!isLive && /^(alo+|beni duyuyor musun|sesim geliyor mu|duyuyor musun|sesimi duyuyor musun)[!?. ]*$/i.test(userQuestion)) {
+      return NextResponse.json({
+        reply: "Şu an yazılı sohbet modundayım, bu yüzden sesinizi duyamıyorum. Karşılıklı sesli konuşabilmemiz için sol alttaki çember butonuna basarak NECO Live Chat moduna geçmeniz gerekir."
+      });
     }
 
     const hesapSonucu = dahiliHesapMakinesi(userQuestion);
@@ -90,10 +96,13 @@ export async function POST(req) {
 
     const isimNotu = userName ? ` Konuştuğun kullanıcının adı: ${userName}.` : '';
     const tarzNotu = aiStyle === 'kisa' ? ' Cevaplarını çok kısa ve öz ver.' : (aiStyle === 'detayli' ? ' Cevaplarını kapsamlı ve detaylı açıkla.' : '');
+    const modDurumu = isLive
+      ? ' Şu an NECO Live Chat (sesli konuşma) modundasın, kullanıcıyı duyabiliyorsun.'
+      : ' Şu an yazılı sohbet modundasın; kullanıcıya asla "seni duyuyorum" veya "sesin güzel" deme, sesli konuşma için NECO Live Chat moduna geçmesi gerektiğini söyle.';
 
     const SYSTEM_PROMPT = tdkSorusuMu
       ? `TDK kurallarına göre yazım düzeltmesi yap veya kelime anlamını açıkla. Yıldız veya kare işareti kullanma.${ekBilgi ? `\n${ekBilgi}` : ''}`
-      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Şu anki tarih: ${bugun}, Türkiye saati: ${turkiyeSaati}.${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu}
+      : `Sen Türkiye'de geliştirilmiş saygılı, zeki ve doğal konuşan bir Türkçe asistansın. Şu anki tarih: ${bugun}, Türkiye saati: ${turkiyeSaati}.${modDurumu}${modNotlari[aiMode] || ''}${isimNotu}${tarzNotu}
 KURALLAR:
 - Önceki mesajlarda sorduğun soruları ve konuşma bağlamını mutlaka hatırla.
 - Eğer sana [İNTERNET SONUÇLARI] verildiyse cevabını mutlaka bu güncel verilere dayandır.
@@ -165,19 +174,19 @@ KURALLAR:
           const data = await res.json();
           const txt = data?.result?.response;
           if (txt) return NextResponse.json({ reply: metinTemizle(txt) });
-        }
-      } catch (e) {}
-    }
-
-    if (process.env.NVIDIA_API_KEY) {
-      try {
-        const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
-          method: 'POST',
-          headers: { 'Authorization': `Bearer ${process.env.NVIDIA_API_KEY.trim()}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
-        });
-        if (res.ok) {
-          const data = await res.json();return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
+}
+} catch (e) {}
+}
+if (process.env.NVIDIA_API_KEY) {
+try {
+const res = await fetch(coz('aHR0cHM6Ly9pbnRlZ3JhdGUuYXBpLm52aWRpYS5jb20vdjEvY2hhdC9jb21wbGV0aW9ucw=='), {
+method: 'POST',
+headers: { 'Authorization': Bearer ${process.env.NVIDIA_API_KEY.trim()}, 'Content-Type': 'application/json' },
+body: JSON.stringify({ model: 'meta/llama-3.3-70b-instruct', temperature: 0.2, max_tokens: 1024, messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...cleanHistory] }),
+});
+if (res.ok) {
+const data = await res.json();
+return NextResponse.json({ reply: metinTemizle(data.choices[0].message.content) });
 }
 } catch (e) {}
 }
